@@ -34,7 +34,7 @@ function OpponentSeat({
     right: 'right-1 sm:right-3 top-1/2 -translate-y-1/2 flex-col items-center',
   };
 
-  const statusText = !player.isOnline
+  const statusText = player.finishPlace ? 'Finished' : !player.isOnline
     ? 'Offline'
     : player.hasPassed
       ? 'Passed'
@@ -91,7 +91,7 @@ function OpponentSeat({
           ))}
         </div>
         <span className="text-[11px] font-semibold text-[#F4F4EF] ml-1 tabular-nums">
-          {player.cardCount}
+          {player.finishPlace ? '#' + player.finishPlace : player.cardCount}
         </span>
       </div>
     </div>
@@ -251,7 +251,7 @@ export function GameTable() {
       {/* Subtle sub-line matching Figma screenshot */}
       <div className="flex items-center justify-between text-xs text-[#9CA3AF] mb-2 px-1">
         <span>
-          Round {game.roundNumber} · Rank 3 removed
+          Round {game.roundNumber} · 3♠ opens
           {game.unusedCardCount > 0 ? ` · ${game.unusedCardCount} card unused` : ''}
         </span>
         {game.lastActionNote && (
@@ -397,7 +397,7 @@ export function GameTable() {
                 />
               ))}
               {hand.length === 0 && (
-                <p className="text-sm text-[#7DD3A2] py-6">Hand empty — waiting for result...</p>
+                <p className="text-sm text-[#7DD3A2] py-6">Finished #{mePublic?.finishPlace} · Watching the remaining players</p>
               )}
             </div>
           </div>

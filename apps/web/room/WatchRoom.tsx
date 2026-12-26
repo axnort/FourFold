@@ -1,0 +1,122 @@
+'use client';
+
+import type { RoomPublicState } from '@card-room/shared';
+import { useEffect, useState } from 'react';
+import { io } from 'socket.io-client';
+import { Eye } from 'lucide-react';
+import { PlayingCard } from '@/cards/PlayingCard';
+import { Button } from '@/components/ui/button';
+import type { GameSocket } from '@/lib/socket';
+import { SOCKET_URL, cn } from '@/lib/utils';
+
+export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }) {
+  const [room, setRoom] = useState<RoomPublicState | null>(null);
+  const [notice, setNotice] = useState('Connecting…');
+  useEffect(() => {
+    const socket: GameSocket = io(SOCKET_URL, {
+      forceNew: true,
+      transports: ['websocket', 'polling'],
+    });
+    socket.on('connect', () => {
+      socket.timeout(8000).emit('room:watch', code, (error, res) => {
+        if (error) return setNotice('No response. Leave and try again.');
+        if (!res.ok) return setNotice(res.error.message);
+        setRoom(res.data);
+        setNotice('');
+      });
+    });
+    socket.on('room:updated', setRoom);
+    socket.on('disconnect', () => setNotice('Reconnecting…'));
+    socket.on('connect_error', () => setNotice('Reconnecting…'));
+    socket.on('room:closed', ({ reason }) => {
+      setRoom(null);
+      setNotice(reason);
+    });
+    return () => {
+      socket.disconnect();
+    };
+  }, [code]);
+  const game = room?.game;
+  const turn = game?.players.find((p) => p.isCurrentTurn);
+  const result = game?.finished;
+  return (
+    <main className="min-h-screen bg-[#151719] text-stone-100 p-4 sm:p-8">
+      <div className="max-w-3xl mx-auto space-y-5">
+        <header className="flex items-center justify-between">
+          <div>
+            <p className="flex items-center gap-2 text-emerald-300 text-xs uppercase tracking-widest">
+              <Eye size={16} /> Spectator
+            </p>
+            <h1 className="text-xl font-bold mt-1">Room {code}</h1>
+          </div>
+          <Button variant="secondary" onClick={onExit}>
+            Leave
+          </Button>
+        </header>
+        {notice ? (
+          <p role="status">{notice}</p>
+        ) : (
+          room && (
+            <>
+              <section className="rounded-3xl bg-[#194C38] border-4 border-[#34473D] text-center px-3 py-9 space-y-5">
+                <h2 className="text-xl font-semibold" aria-live="polite">
+                  {result
+                    ? 'Round over'
+                    : turn
+                      ? turn.nickname + ' to play'
+                      : 'Waiting for the host to start'}
+                </h2>
+                {game && !result && (
+                  <>
+                    <div className="flex justify-center flex-wrap gap-1">
+                      {game.activeCombination?.cards.map((card) => (
+                        <PlayingCard key={card.id} card={card} size="sm" />
+                      )) ?? 'New trick'}
+                    </div>
+                    <p className="text-sm text-emerald-100">
+                      Trick {game.trickNumber} · {game.lastActionNote}
+                    </p>
+                  </>
+                )}
+                {result && (
+                  <ol className="space-y-2">
+                    {result.standings.map((p, i) => (
+                      <li key={p.playerId}>
+                        #{i + 1} {p.nickname} {p.cardCount > 0 && '· Lost'}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+              <div className="grid grid-cols-2 gap-3">
+                {(game?.players ?? room.players).map((p) => (
+                  <div
+                    key={p.id}
+                    className={cn(
+                      'rounded-xl p-4 border bg-[#1B1E21]',
+                      turn?.id === p.id ? 'border-emerald-400' : 'border-[#34393E]',
+                    )}
+                  >
+                    <p className="font-semibold truncate">{p.nickname}</p>
+                    <p className="text-sm text-stone-300">
+                      {'cardCount' in p
+                        ? p.finishPlace
+                          ? 'Finished #' + p.finishPlace
+                          : p.cardCount + ' cards' + (p.hasPassed ? ' · Passed' : '')
+                        : p.isReady
+                          ? 'Ready'
+                          : 'Waiting'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-sm text-center text-stone-400">
+                Live table · Hands and chat stay private
+              </p>
+            </>
+          )
+        )}
+      </div>
+    </main>
+  );
+}

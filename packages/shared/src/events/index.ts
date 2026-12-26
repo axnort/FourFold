@@ -43,6 +43,7 @@ export interface RoomJoinedPayload {
 }
 
 export interface ClientToServerEvents {
+  'room:watch': (code: string, ack: (response: AckResponse<RoomPublicState>) => void) => void;
   'room:create': (
     payload: RoomCreateInput,
     ack?: (response: AckResponse<RoomCreatedPayload>) => void,

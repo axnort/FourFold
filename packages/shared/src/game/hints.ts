@@ -107,14 +107,6 @@ export function findHintMove(
         return ev.cards;
       }
     }
-    // Check boom interruption against single 2
-    if (
-      config.boomCanBeatSingleRank2 &&
-      activeCombination.primaryRank === getRankValue('2', config)
-    ) {
-      const booms = findBooms(sorted, config);
-      if (booms.length > 0) return booms[0].cards;
-    }
     return null;
   }
 

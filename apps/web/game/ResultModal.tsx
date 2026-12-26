@@ -65,7 +65,7 @@ export function ResultModal({
                   {iWon ? 'You Won!' : `${finished.winnerNickname} Won!`}
                 </h2>
                 <p className="text-sm text-[#9CA3AF] mt-1">
-                  First to empty their hand wins the round.
+                  {finished.standings.at(-1)?.nickname} lost with {finished.standings.at(-1)?.cardCount} cards left.
                 </p>
               </>
             )}
@@ -84,9 +84,10 @@ export function ResultModal({
                     <span className="text-sm text-[#F4F4EF] truncate">
                       {entry.playerId === myPlayerId ? 'You' : entry.nickname}
                     </span>
+                    {!isDisconnect && entry.cardCount > 0 && <span className="text-xs text-red-300">Lost</span>}
                     {entry.isWinner && (
                       <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#1D3B2B] text-[#7DD3A2] font-semibold">
-                        Winner
+                        First
                       </span>
                     )}
                   </div>

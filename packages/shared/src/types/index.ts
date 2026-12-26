@@ -37,6 +37,7 @@ export interface GamePlayerPublic {
   initials: string;
   avatarColor: string;
   seatIndex: number;
+  finishPlace: number | null;
   cardCount: number;
   isOnline: boolean;
   hasPassed: boolean;

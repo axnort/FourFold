@@ -76,7 +76,6 @@ export interface GameRulesConfig {
   straightAllowRank2: boolean;
   straightRequireEqualLength: boolean;
   boomSize: number;
-  boomCanBeatSingleRank2: boolean;
   fullHouseCompareSuits: boolean;
   minPlayers: number;
   maxPlayers: number;
@@ -88,13 +87,12 @@ export interface GameRulesConfig {
 export const DEFAULT_GAME_RULES: GameRulesConfig = {
   rankOrder: RANKS,
   suitOrder: SUITS,
-  removeRank3AfterDeal: true,
+  removeRank3AfterDeal: false,
   startingCardId: '3S',
   straightMinLength: 5,
   straightAllowRank2: false,
   straightRequireEqualLength: true,
   boomSize: 4,
-  boomCanBeatSingleRank2: true,
   fullHouseCompareSuits: true,
   minPlayers: 2,
   maxPlayers: 4,

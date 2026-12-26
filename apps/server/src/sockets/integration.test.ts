@@ -133,10 +133,32 @@ describe('Socket.IO Multiplayer Integration', () => {
 
     const [h1, h2, h3, h4] = await Promise.all([h1P, h2P, h3P, h4P]);
     const allIds = [...h1.cards, ...h2.cards, ...h3.cards, ...h4.cards].map((c) => c.id);
-    // 48 cards total (all rank 3 removed) and strictly disjoint private hands
-    expect(allIds.length).toBe(48);
-    expect(new Set(allIds).size).toBe(48);
-    expect(allIds.every((id) => !id.startsWith('3'))).toBe(true);
+    // 52 unique cards, including all threes
+    expect(allIds.length).toBe(52);
+    expect(new Set(allIds).size).toBe(52);
+    expect(allIds.filter((id) => id.startsWith('3'))).toHaveLength(4);
+    const watched = await c5.emitWithAck('room:watch', code);
+    if (!watched.ok) throw Error(watched.error.message);
+    expect(watched.data.players).toHaveLength(4);
+    expect(watched.data.game?.players.every((p) => p.cardCount === 13)).toBe(true);
+    expect(JSON.stringify(watched.data)).not.toMatch(/sessionToken|privateHand|"hand":/);
+    const leaked: string[] = [];
+    c5.onAny((event) => leaked.push(event));
+    const update = new Promise<string>((resolve) =>
+      c5.once('room:updated', (r) => resolve(r.code)),
+    );
+    const hands = [h1, h2, h3, h4];
+    const starter = hands.findIndex((h) => h.cards.some((c) => c.id === '3S'));
+    expect(watched.data.game?.currentTurnPlayerId).toBe(watched.data.players[starter].id);
+    expect(hands[starter].originalThreeSpadesHolder).toBe(true);
+    const played = await [c1, c2, c3, c4][starter].emitWithAck('game:play', {
+      roomCode: code,
+      sessionToken: [created.session, s2, s3, s4][starter].sessionToken,
+      expectedStateVersion: watched.data.game!.stateVersion,
+      actionId: 'manual-three',
+      cardIds: ['3S'],
+    });
+    expect(played?.ok).toBe(true);
 
     // Room-scoped chat isolation
     let outsiderGotMessage = false;
@@ -159,6 +181,7 @@ describe('Socket.IO Multiplayer Integration', () => {
     expect(await chatReceived).toBe('secret-room-a-chat');
     await new Promise((r) => setTimeout(r, 80));
     expect(outsiderGotMessage).toBe(false);
+    expect(leaked).not.toContain('chat:message');
 
     // Reconnection & session recovery
     c2.disconnect();
@@ -174,7 +197,9 @@ describe('Socket.IO Multiplayer Integration', () => {
         });
       });
     });
+    expect(await update).toBe(code);
+    expect(leaked).not.toContain('game:privateHand');
     expect(restored.ok).toBe(true);
-    expect(restored.handCount).toBe(h2.cards.length);
+    expect(restored.handCount).toBe(h2.cards.length - (starter === 1 ? 1 : 0));
   });
 });

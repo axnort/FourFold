@@ -5,6 +5,7 @@ import {
   gamePlaySchema,
   gameRematchSchema,
   gameSyncSchema,
+  roomCodeSchema,
   roomCreateSchema,
   roomJoinSchema,
   roomLeaveSchema,
@@ -53,6 +54,12 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
   const chatLimiter = new RateLimiter(10, 10_000);
   const actionLimiter = new RateLimiter(20, 5_000);
 
+  function closeAudience(code: string) {
+    const channel = 'watch:' + code;
+    io.to(channel).emit('room:closed', {roomCode:code, reason:'Room closed.'});
+    io.in(channel).socketsLeave(channel);
+  }
+
   const cleanupInterval = setInterval(() => {
     createLimiter.cleanup();
     joinLimiter.cleanup();
@@ -60,6 +67,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
     actionLimiter.cleanup();
     const expired = roomManager.cleanupExpiredRooms();
     for (const code of expired) {
+      closeAudience(code);
       chatManager.deleteRoom(code);
     }
   }, 60_000);
@@ -118,7 +126,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
 
       sendPrivateHands(io, room);
       io.to(room.code).emit('game:state', gameState);
-      io.to(room.code).emit('room:updated', roomManager.toPublicState(room));
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', roomManager.toPublicState(room));
       if (room.game.getStatus() === 'playing') {
         io.to(room.code).emit('game:turnChanged', {
           currentTurnPlayerId: gameState.currentTurnPlayerId,
@@ -136,6 +144,19 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
 
     socket.on('latency:ping', (sentAt, ack) => {
       if (typeof ack === 'function') ack(sentAt);
+    });
+
+    let watching: string | undefined;
+    socket.on('room:watch', (code, ack) => {
+      if(typeof ack !== 'function') return;
+      if(!joinLimiter.allow(clientIp)) return ack(errAck('RATE_LIMIT','Try again in a minute.'));
+      const parsed = roomCodeSchema.safeParse(code);
+      const room = parsed.success ? roomManager.getRoom(parsed.data) : undefined;
+      if(!room) return ack(errAck('NOT_FOUND','Room not found.'));
+      if(watching) socket.leave(watching);
+      watching = 'watch:' + room.code;
+      socket.join(watching);
+      ack({ok:true,data:roomManager.toPublicState(room)});
     });
 
     socket.on('room:create', (rawPayload, ack) => {
@@ -220,7 +241,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       };
 
       socket.emit('room:joined', response);
-      io.to(room.code).emit('room:updated', publicRoom);
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', publicRoom);
       io.to(room.code).emit('player:connected', {
         playerId: player.id,
         nickname: player.nickname,
@@ -268,7 +289,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       if (privateHand) {
         socket.emit('game:privateHand', privateHand);
       }
-      io.to(room.code).emit('room:updated', restored.room);
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', restored.room);
       io.to(room.code).emit('player:connected', {
         playerId: player.id,
         nickname: player.nickname,
@@ -325,7 +346,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       player.isReady = parsed.data.ready;
       room.stateVersion++;
       room.lastActivityAt = Date.now();
-      io.to(room.code).emit('room:updated', roomManager.toPublicState(room));
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', roomManager.toPublicState(room));
       ack?.({ ok: true, data: { ready: player.isReady } });
     });
 
@@ -357,7 +378,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       sendPrivateHands(io, room);
       io.to(room.code).emit('game:started', gameState);
       io.to(room.code).emit('game:state', gameState);
-      io.to(room.code).emit('room:updated', roomManager.toPublicState(room));
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', roomManager.toPublicState(room));
       scheduleNextTurnTimer(room);
       ack?.({ ok: true, data: { started: true } });
     });
@@ -417,7 +438,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         room.stateVersion++;
         roomManager.clearTurnTimer(room);
         io.to(room.code).emit('game:finished', result.finished);
-        broadcastSystemChat(room.code, `${player.nickname} emptied their hand and won!`);
+        broadcastSystemChat(room.code, `${result.finished.winnerNickname} finished first. ${result.finished.standings.at(-1)?.nickname} lost.`);
       } else {
         io.to(room.code).emit('game:turnChanged', {
           currentTurnPlayerId: gameState.currentTurnPlayerId,
@@ -430,7 +451,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
 
       sendPrivateHands(io, room);
       io.to(room.code).emit('game:state', gameState);
-      io.to(room.code).emit('room:updated', roomManager.toPublicState(room));
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', roomManager.toPublicState(room));
       ack?.({ ok: true, data: { stateVersion: gameState.stateVersion } });
     });
 
@@ -505,7 +526,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         stateVersion: gameState.stateVersion,
       });
       io.to(room.code).emit('game:state', gameState);
-      io.to(room.code).emit('room:updated', roomManager.toPublicState(room));
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', roomManager.toPublicState(room));
       scheduleNextTurnTimer(room);
       ack?.({ ok: true, data: { stateVersion: gameState.stateVersion } });
     });
@@ -522,9 +543,10 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         return;
       }
       const { room } = auth;
+      if(room.status === 'playing') return ack?.(errAck('NOT_FINISHED', 'Wait until the round ends.'));
       roomManager.resetToLobby(room);
       broadcastSystemChat(room.code, 'Returned to the lobby for a rematch.');
-      io.to(room.code).emit('room:updated', roomManager.toPublicState(room));
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', roomManager.toPublicState(room));
       ack?.({ ok: true, data: { reset: true } });
     });
 
@@ -540,11 +562,12 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         return;
       }
       const { room, player } = auth;
-      const wasPlaying = room.status === 'playing' && room.game !== null;
+      const wasPlaying = room.status === 'playing' && Boolean(room.game?.getPrivateHand(player.id)?.cards.length);
       socket.leave(room.code);
       const removal = roomManager.removePlayer(room.code, player.id);
 
       if (removal.roomDeleted) {
+        closeAudience(room.code);
         chatManager.deleteRoom(room.code);
         io.to(room.code).emit('room:closed', { roomCode: room.code, reason: 'Room is empty.' });
       } else if (removal.room) {
@@ -564,7 +587,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
           );
           roomManager.resetToLobby(removal.room);
         }
-        io.to(removal.room.code).emit('room:updated', roomManager.toPublicState(removal.room));
+        io.to(removal.room.code).to('watch:' + removal.room.code).emit('room:updated', roomManager.toPublicState(removal.room));
       }
 
       ack?.({ ok: true, data: { left: true } });
@@ -630,15 +653,16 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         nickname: player.nickname,
         graceSeconds: reconnectGraceSeconds,
       });
-      io.to(room.code).emit('room:updated', roomManager.toPublicState(room));
+      io.to(room.code).to('watch:' + room.code).emit('room:updated', roomManager.toPublicState(room));
 
       player.disconnectTimer = setTimeout(() => {
         player.disconnectTimer = null;
         if (player.isOnline) return;
 
-        const wasPlaying = room.status === 'playing' && room.game !== null;
+        const wasPlaying = room.status === 'playing' && Boolean(room.game?.getPrivateHand(player.id)?.cards.length);
         const removal = roomManager.removePlayer(room.code, player.id);
         if (removal.roomDeleted) {
+          closeAudience(room.code);
           chatManager.deleteRoom(room.code);
           return;
         }
@@ -660,7 +684,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
           );
           roomManager.resetToLobby(removal.room);
         }
-        io.to(removal.room.code).emit('room:updated', roomManager.toPublicState(removal.room));
+        io.to(removal.room.code).to('watch:' + removal.room.code).emit('room:updated', roomManager.toPublicState(removal.room));
       }, reconnectGraceSeconds * 1000);
       if (typeof player.disconnectTimer.unref === 'function') {
         player.disconnectTimer.unref();

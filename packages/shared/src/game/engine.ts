@@ -1,7 +1,4 @@
-import {
-  DEFAULT_GAME_RULES,
-  type GameRulesConfig,
-} from '../constants/index.js';
+import { DEFAULT_GAME_RULES, type GameRulesConfig } from '../constants/index.js';
 import type {
   Card,
   EvaluatedCombination,
@@ -56,6 +53,7 @@ export class CardGameEngine {
   readonly roundNumber: number;
   readonly config: GameRulesConfig;
 
+  private finishOrder: InternalPlayer[] = [];
   private players: InternalPlayer[];
   private currentTurnIndex: number;
   private openingPlayerId: string;
@@ -153,6 +151,7 @@ export class CardGameEngine {
         initials: p.initials,
         avatarColor: p.avatarColor,
         seatIndex: p.seatIndex,
+        finishPlace: this.finishOrder.indexOf(p) + 1 || null,
         cardCount: p.hand.length,
         isOnline: p.isOnline,
         hasPassed: p.hasPassed,
@@ -237,12 +236,15 @@ export class CardGameEngine {
     this.lastActionNote = `${player.nickname} played ${validation.combination.label}`;
     this.stateVersion++;
 
-    // Immediate win condition: first player to empty their hand wins
-    if (player.hand.length === 0) {
-      const summary = this.buildWinnerSummary(player, now);
+    if (!player.hand.length) {
+      this.finishOrder.push(player);
+      this.lastActionNote = player.nickname + ' finished #' + this.finishOrder.length + '.';
+    }
+    if (this.finishOrder.length === this.players.length - 1) {
+      const summary = this.buildWinnerSummary(this.finishOrder[0], now);
       this.status = 'finished';
       this.finished = summary;
-      this.lastActionNote = `${player.nickname} emptied their hand and won!`;
+      this.lastActionNote = summary.standings.at(-1)!.nickname + ' finishes last.';
       return {
         ok: true,
         actionType: 'finished',
@@ -252,10 +254,7 @@ export class CardGameEngine {
     }
 
     // Advance turn clockwise
-    this.currentTurnIndex = TurnManager.getNextPlayerIndex(
-      this.currentTurnIndex,
-      this.players.length,
-    );
+    this.currentTurnIndex = this.nextActive(this.currentTurnIndex);
     this.turnDeadline = TurnManager.computeTurnDeadline(now, this.config.turnDurationSeconds);
 
     return {
@@ -263,6 +262,13 @@ export class CardGameEngine {
       actionType: 'play',
       combination: validation.combination,
     };
+  }
+
+  private nextActive(index: number): number {
+    do {
+      index = TurnManager.getNextPlayerIndex(index, this.players.length);
+    } while (!this.players[index].hand.length);
+    return index;
   }
 
   passTurn(params: {
@@ -311,9 +317,14 @@ export class CardGameEngine {
     const now = this.nowFn();
     this.stateVersion++;
 
-    if (TurnManager.shouldResetTrick(this.consecutivePasses, this.players.length)) {
+    const responders = this.players.filter(
+      (p) => p.hand.length && p.id !== this.lastSuccessfulPlayerId,
+    );
+    if (this.consecutivePasses >= responders.length) {
       const winnerIndex = this.players.findIndex((p) => p.id === this.lastSuccessfulPlayerId);
-      const safeWinnerIndex = winnerIndex >= 0 ? winnerIndex : playerIndex;
+      const safeWinnerIndex = this.players[winnerIndex].hand.length
+        ? winnerIndex
+        : this.nextActive(winnerIndex);
       const trickWinner = this.players[safeWinnerIndex];
 
       // Clear table and reset trick
@@ -336,10 +347,7 @@ export class CardGameEngine {
     }
 
     this.lastActionNote = `${player.nickname} passed.`;
-    this.currentTurnIndex = TurnManager.getNextPlayerIndex(
-      this.currentTurnIndex,
-      this.players.length,
-    );
+    this.currentTurnIndex = this.nextActive(this.currentTurnIndex);
     this.turnDeadline = TurnManager.computeTurnDeadline(now, this.config.turnDurationSeconds);
 
     return {
@@ -405,16 +413,14 @@ export class CardGameEngine {
       winnerNickname: winner.nickname,
       winnerInitials: winner.initials,
       winnerAvatarColor: winner.avatarColor,
-      standings: this.players
-        .map((p) => ({
-          playerId: p.id,
-          nickname: p.nickname,
-          initials: p.initials,
-          avatarColor: p.avatarColor,
-          cardCount: p.hand.length,
-          isWinner: p.id === winner.id,
-        }))
-        .sort((a, b) => a.cardCount - b.cardCount),
+      standings: [...this.finishOrder, ...this.players.filter((p) => p.hand.length)].map((p) => ({
+        playerId: p.id,
+        nickname: p.nickname,
+        initials: p.initials,
+        avatarColor: p.avatarColor,
+        cardCount: p.hand.length,
+        isWinner: p.id === winner.id,
+      })),
       finishedAt,
     };
   }

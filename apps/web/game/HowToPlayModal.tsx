@@ -54,11 +54,10 @@ export function HowToPlayModal() {
                   Objective & Opening
                 </h3>
                 <p>
-                  Be the first player to empty your hand. A standard 52-card deck is dealt evenly
+                  Empty your hand to secure your place. Play continues until only one player has cards. That player loses. A standard 52-card deck is dealt evenly
                   (13 each for 4 players, 17 for 3 with 1 unused card guaranteed not to be 3♠, 26 for
                   2). The player who originally received <strong className="text-[#F4F4EF]">3♠</strong>{' '}
-                  opens the first trick. Before play begins, all rank-3 cards are removed
-                  permanently from every hand.
+                  opens the first trick. Keep all threes and play them like other cards.
                 </p>
               </section>
 
@@ -175,9 +174,7 @@ export function HowToPlayModal() {
                         <PlayingCard card={{ id: 'QS', rank: 'Q', suit: 'S' }} size="xs" />
                       </div>
                       <p className="text-xs text-[#D6DAE0] flex-1 min-w-[200px]">
-                        May open a trick, beat <strong className="text-[#F4F4EF]">any single 2</strong>{' '}
-                        (including 2♠), or beat a lower Boom. Cannot beat a single below 2, Double,
-                        Triple, Full House, or Straight. Only a higher Boom can beat an active Boom.
+                        Play four of a kind to open a trick or beat a lower Boom. Only a higher-suit 2 can beat a single 2. Nothing beats 2♠.
                       </p>
                     </div>
                   </div>
@@ -190,7 +187,7 @@ export function HowToPlayModal() {
                 </h3>
                 <ul className="list-disc pl-5 space-y-1 text-xs text-[#D6DAE0]">
                   <li>Play moves clockwise. Match the active combination type with a stronger play, or Pass.</li>
-                  <li>Passing does not eliminate you from the trick. If everyone else passes, the table clears and the last successful player leads a new trick.</li>
+                  <li>Passing does not eliminate you from the trick. If everyone else passes, the table clears and the last successful player leads a new trick. If they finished, the next player with cards leads.</li>
                   <li>You cannot pass when leading a new trick.</li>
                   <li>Each turn has a 30-second server timer: timeout auto-passes when responding, or auto-plays your lowest single when leading.</li>
                 </ul>

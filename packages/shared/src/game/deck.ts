@@ -1,9 +1,4 @@
-import {
-  DEFAULT_GAME_RULES,
-  RANKS,
-  SUITS,
-  type GameRulesConfig,
-} from '../constants/index.js';
+import { DEFAULT_GAME_RULES, RANKS, SUITS, type GameRulesConfig } from '../constants/index.js';
 import type { Card } from '../types/index.js';
 import { createCard, sortCards } from './rules.js';
 
@@ -64,7 +59,7 @@ export interface DealResult {
  * - 4 players: 13 each
  * - 3 players: 17 each (1 unused; ensures starting card 3S is dealt)
  * - 2 players: 26 each
- * Identifies original holder of 3S BEFORE removing all rank-3 cards.
+ * All four threes are dealt, including the opening 3S.
  */
 export function dealHands(
   shuffledDeck: Card[],
@@ -83,15 +78,16 @@ export function dealHands(
   const cardsPerPlayer = Math.floor(deck.length / playerCount);
   const dealtCount = cardsPerPlayer * playerCount;
 
-  // Ensure starting card (3S) is among the dealt cards (critical for 3-player game)
-  if (dealtCount < deck.length) {
-    const starterIdx = deck.findIndex((c) => c.id === config.startingCardId);
-    if (starterIdx >= dealtCount) {
-      const swapTarget = randomInt(0, dealtCount);
-      const temp = deck[swapTarget];
-      deck[swapTarget] = deck[starterIdx];
-      deck[starterIdx] = temp;
-    }
+  // With three players, leave a non-three unused and preserve the opening card.
+  if (
+    dealtCount < deck.length &&
+    (deck[dealtCount].rank === '3' || deck[dealtCount].id === config.startingCardId)
+  ) {
+    const targets = deck
+      .slice(0, dealtCount)
+      .flatMap((c, i) => (c.rank !== '3' && c.id !== config.startingCardId ? [i] : []));
+    const target = targets[randomInt(0, targets.length)];
+    [deck[target], deck[dealtCount]] = [deck[dealtCount], deck[target]];
   }
 
   const rawHands: Card[][] = Array.from({ length: playerCount }, () => []);

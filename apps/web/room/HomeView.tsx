@@ -1,5 +1,6 @@
 'use client';
 
+import { WatchRoom } from './WatchRoom';
 import { ROOM_CODE_LENGTH } from '@card-room/shared';
 import {
   ArrowRight,
@@ -89,6 +90,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
   const setChatMessages = useGameStore((s) => s.setChatMessages);
   const setHowToPlayOpen = useGameStore((s) => s.setHowToPlayOpen);
 
+  const [watching, setWatching] = useState(false);
   const [mode, setMode] = useState<'create' | 'join'>(initialRoomCode ? 'join' : 'create');
   const [nickname, setNickname] = useState('');
   const [roomCode, setRoomCode] = useState(initialRoomCode?.toUpperCase() ?? '');
@@ -101,6 +103,8 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
       setRoomCode(initialRoomCode.toUpperCase().slice(0, ROOM_CODE_LENGTH));
     }
   }, [initialRoomCode]);
+
+  if (watching) return <WatchRoom code={roomCode} onExit={() => setWatching(false)} />;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -272,7 +276,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                   id="display-name-input"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  placeholder="e.g. Alex"
+                  placeholder={mode === "join" ? "Optional for spectators" : "e.g. Alex"}
                   maxLength={18}
                   className="pl-10"
                   autoComplete="nickname"
@@ -327,6 +331,11 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                   : 'Join Room'}
               <ArrowRight className="w-4 h-4" />
             </Button>
+            {mode === 'join' && (
+              <Button type="button" variant="secondary" className="w-full"
+                disabled={submitting || roomCode.length !== ROOM_CODE_LENGTH}
+                onClick={() => setWatching(true)}>Watch as spectator</Button>
+            )}
           </form>
         </div>
 

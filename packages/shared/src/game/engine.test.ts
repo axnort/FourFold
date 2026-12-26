@@ -36,7 +36,7 @@ describe('Deck & Dealing', () => {
     expect(shuffled.map((x) => x.id)).not.toEqual(deck.map((x) => x.id));
   });
 
-  it('deals 13 each for 4 players, identifies 3S holder, and removes all rank-3 cards', () => {
+  it('deals 13 each for 4 players, identifies 3S holder, and keeps all threes', () => {
     const deck = createStandardDeck();
     // Put 3S at index 2 -> player 2 receives 3S
     const idx3S = deck.findIndex((card) => card.id === '3S');
@@ -45,18 +45,18 @@ describe('Deck & Dealing', () => {
     const deal = dealHands(deck, 4);
     expect(deal.originalStarterIndex).toBe(2);
     expect(deal.unusedCards).toHaveLength(0);
-    expect(deal.removedRank3Count).toBe(4);
-    expect(deal.hands.every((h) => h.every((card) => card.rank !== '3'))).toBe(true);
+    expect(deal.removedRank3Count).toBe(0);
+    expect(deal.hands.flat().filter((c) => c.rank === '3')).toHaveLength(4);
     const totalRemaining = deal.hands.reduce((sum, h) => sum + h.length, 0);
-    expect(totalRemaining).toBe(48);
+    expect(totalRemaining).toBe(52);
   });
 
-  it('deals 26 each for 2 players and removes all rank-3 cards', () => {
+  it('deals 26 each for 2 players and keeps all threes', () => {
     const deck = createStandardDeck();
     const deal = dealHands(deck, 2);
     expect(deal.unusedCards).toHaveLength(0);
-    expect(deal.removedRank3Count).toBe(4);
-    expect(deal.hands.reduce((s, h) => s + h.length, 0)).toBe(48);
+    expect(deal.removedRank3Count).toBe(0);
+    expect(deal.hands.reduce((s, h) => s + h.length, 0)).toBe(52);
   });
 
   it('deals 17 each for 3 players and ensures 3S is always dealt', () => {
@@ -68,8 +68,8 @@ describe('Deck & Dealing', () => {
     const deal = dealHands(deck, 3, undefined, () => 0);
     expect(deal.unusedCards).toHaveLength(1);
     expect(deal.unusedCards[0].id).not.toBe('3S');
-    expect(deal.originalStarterIndex).toBe(0);
-    expect(deal.hands.every((h) => h.every((card) => card.rank !== '3'))).toBe(true);
+    expect(deal.hands[deal.originalStarterIndex].some((c) => c.id === '3S')).toBe(true);
+    expect(deal.hands.flat().filter((c) => c.rank === '3')).toHaveLength(4);
   });
 });
 
@@ -184,7 +184,7 @@ describe('Combinations & Comparisons', () => {
     expect(evaluateCombination([c('4', 'D'), c('5', 'C'), c('6', 'H'), c('7', 'S')])).toBeNull();
   });
 
-  it('enforces Boom rules: beats any single 2 and lower Boom, rejected vs others', () => {
+  it('enforces Boom rules: beats only lower Boom, rejected vs others', () => {
     const boom7 = evaluateCombination([c('7', 'D'), c('7', 'C'), c('7', 'H'), c('7', 'S')])!;
     const boom9 = evaluateCombination([c('9', 'D'), c('9', 'C'), c('9', 'H'), c('9', 'S')])!;
     const single2S = evaluateCombination([c('2', 'S')])!;
@@ -193,7 +193,7 @@ describe('Combinations & Comparisons', () => {
     const triple8 = evaluateCombination([c('8', 'D'), c('8', 'C'), c('8', 'H')])!;
 
     expect(boom7.type).toBe('boom');
-    expect(canBeatCombination(boom7, single2S).canBeat).toBe(true);
+    expect(canBeatCombination(boom7, single2S).canBeat).toBe(false);
     expect(canBeatCombination(boom7, singleAS).canBeat).toBe(false);
     expect(canBeatCombination(boom7, pair5).canBeat).toBe(false);
     expect(canBeatCombination(boom7, triple8).canBeat).toBe(false);
@@ -204,6 +204,27 @@ describe('Combinations & Comparisons', () => {
 });
 
 describe('CardGameEngine Flow', () => {
+  it.each([2, 3, 4])('keeps playing until only one of %i players remains', (count) => {
+    const engine = new CardGameEngine({
+      gameId: 'last',
+      players: Array.from({ length: count }, (_, i) => ({
+        ...players[0],
+        id: String(i),
+        seatIndex: i,
+      })),
+    });
+    const order: string[] = [];
+    for (let i = 0; i < 250 && engine.getStatus() === 'playing'; i++) {
+      const id = engine.getCurrentTurnPlayerId();
+      expect(order).not.toContain(id);
+      expect(engine.handleTimeout().ok).toBe(true);
+      if (!engine.getPrivateHand(id)!.cards.length) order.push(id);
+    }
+    const result = engine.getPublicState().finished!;
+    expect(order).toHaveLength(count - 1);
+    expect(result.standings.slice(0, -1).map((p) => p.playerId)).toEqual(order);
+    expect(result.standings.at(-1)!.cardCount).toBeGreaterThan(0);
+  });
   const players = [
     { id: 'p0', nickname: 'Alice', initials: 'AL', avatarColor: '#111', seatIndex: 0 },
     { id: 'p1', nickname: 'Bob', initials: 'BO', avatarColor: '#222', seatIndex: 1 },
@@ -229,9 +250,9 @@ describe('CardGameEngine Flow', () => {
     const p1Hand = engine.getPrivateHand('p1')!.cards;
 
     // Duplicate card ID rejected
-    expect(
-      engine.playCards({ playerId: 'p0', cardIds: [p0Hand[0].id, p0Hand[0].id] }).ok,
-    ).toBe(false);
+    expect(engine.playCards({ playerId: 'p0', cardIds: [p0Hand[0].id, p0Hand[0].id] }).ok).toBe(
+      false,
+    );
 
     // Card ownership enforced
     expect(engine.playCards({ playerId: 'p0', cardIds: [p1Hand[0].id] }).ok).toBe(false);
@@ -277,11 +298,11 @@ describe('CardGameEngine Flow', () => {
     expect(respondTimeout.actionType).toBe('trickReset');
   });
 
-  it('finds legal hint moves including Boom against single 2', () => {
+  it('never suggests a Boom against a single 2', () => {
     const hand = [c('4', 'D'), c('7', 'D'), c('7', 'C'), c('7', 'H'), c('7', 'S')];
     const single2S = evaluateCombination([c('2', 'S')])!;
     const hint = findHintMove(hand, single2S);
-    expect(hint).toHaveLength(4);
-    expect(hint!.every((x) => x.rank === '7')).toBe(true);
+    expect(hint).toBeNull();
+    expect(findHintMove([c('2', 'S')], evaluateCombination([c('2', 'H')])!)).toHaveLength(1);
   });
 });

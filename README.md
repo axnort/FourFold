@@ -1,6 +1,6 @@
 # Card Room
 
-A private, real-time multiplayer **Big Two / Capsa Banting–inspired** card-shedding browser game for 2–4 friends. No accounts, chips, betting, virtual currency, or community cards — the first player to empty their hand wins.
+A private, real-time multiplayer **Big Two / Capsa Banting–inspired** card-shedding browser game for 2–4 friends. No accounts, chips, betting, virtual currency, or community cards — the last player holding cards loses.
 
 ## Monorepo Structure
 
@@ -38,16 +38,16 @@ card-room/
 - **Ranks (weak → strong):** `3 < 4 < 5 < 6 < 7 < 8 < 9 < 10 < J < Q < K < A < 2`
 - **Suits (weak → strong):** `♦ Diamonds (Bata) < ♣ Clubs (Keriting) < ♥ Hearts (Love Merah) < ♠ Spades (Love Hitam)`
 - **Dealing:** 52-card deck shuffled with Fisher–Yates + `crypto.randomInt`. 13 each (4 players), 17 each with 1 unused ensuring `3♠` is dealt (3 players), 26 each (2 players).
-- **Rank-3 Removal:** Original holder of `3♠` is identified **before** all rank-3 cards are permanently removed from every hand. That player leads Trick 1 with any valid combination.
+- **Opening:** All threes stay in play. The holder of 3♠ opens with any legal combination.
 - **Combinations:**
   1. **Single** — 1 card; compare rank, then suit.
   2. **Double** — 2 of the same rank; compare rank, then highest suit.
   3. **Triple** — 3 of the same rank; compare rank, then highest suit.
   4. **Full House** — 3 + 2 of different ranks; compare triple rank, pair rank, then triple suit & pair suit.
   5. **Straight (Urutan)** — 5+ consecutive distinct ranks (excludes `2` by default, no wraparound, equal length only). Compare highest rank, then suit of highest card.
-  6. **Boom (Bomb)** — 4 of the same rank. Can open a trick, beat **any single `2`** (including `2♠`), or beat a lower Boom. Cannot beat other combinations. A single `2` cannot beat a Boom.
+  6. **Boom (Bomb)** — 4 of the same rank. Can open a trick or beat a lower Boom. Only another 2 of a higher suit can beat a single 2.
 - **Turns & Timers:** Clockwise play, 30s server-controlled deadline (auto-pass when responding; auto-play lowest single when leading). Passing does not permanently eliminate a player from a trick. When all others pass consecutively, the table clears and the last successful player leads.
-- **Win Condition:** First player to empty their hand wins immediately.
+- **Win Condition:** Players place in the order they empty their hands. The last player with cards loses. Spectators can watch public play using the room code.
 
 ## Local Development
 

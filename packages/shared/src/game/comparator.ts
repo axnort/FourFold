@@ -1,6 +1,5 @@
 import { DEFAULT_GAME_RULES, type GameRulesConfig } from '../constants/index.js';
 import type { EvaluatedCombination } from '../types/index.js';
-import { getRankValue } from './rules.js';
 
 export interface BeatCheckResult {
   canBeat: boolean;
@@ -11,7 +10,6 @@ export interface BeatCheckResult {
  * Checks whether `challenger` can legally beat `active`.
  * Matching rule: only the same combination type can beat the active combination,
  * with strictly greater strength.
- * Exception: Boom (4 of a kind) can beat any single rank-2 card (including 2♠).
  * Once a Boom is active, only a higher Boom can beat it.
  */
 export function canBeatCombination(
@@ -19,19 +17,6 @@ export function canBeatCombination(
   active: EvaluatedCombination,
   config: GameRulesConfig = DEFAULT_GAME_RULES,
 ): BeatCheckResult {
-  const rank2Value = getRankValue('2', config);
-
-  // Special rule: Boom vs Single rank-2
-  if (challenger.type === 'boom' && active.type === 'single') {
-    if (config.boomCanBeatSingleRank2 && active.primaryRank === rank2Value) {
-      return { canBeat: true };
-    }
-    return {
-      canBeat: false,
-      reason: 'A Boom can only interrupt a single 2 or beat a lower Boom.',
-    };
-  }
-
   // Once a Boom is active, only a higher Boom can beat it
   if (active.type === 'boom') {
     if (challenger.type !== 'boom') {
