@@ -16,6 +16,9 @@ export type ServerEnv = z.infer<typeof envSchema>;
 
 export function loadEnv(overrides?: Partial<Record<string, string>>): ServerEnv {
   const raw = { ...process.env, ...overrides };
+  if (raw.RAILWAY_SERVICE_ID && !raw.CLIENT_ORIGIN) {
+    raw.CLIENT_ORIGIN = 'https://fourfold-rouge.vercel.app';
+  }
   const parsed = envSchema.safeParse(raw);
   if (!parsed.success) {
     const details = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');

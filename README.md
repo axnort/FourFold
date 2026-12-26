@@ -103,7 +103,7 @@ NEXT_PUBLIC_APP_TITLE=Card Room
 ## Deployment (Vercel + Railway)
 
 1. **Backend on Railway (Singapore region recommended):**
-   - Deploy from this repository using `apps/server/railway.json` (persistent Node.js process with WebSocket support — **do not** host Socket.IO in a Vercel serverless function).
+   - Leave Root Directory unset. The root `railway.json` builds the shared package and starts the Socket.IO server. On Railway the default client origin is `https://fourfold-rouge.vercel.app`. Override it with `CLIENT_ORIGIN` if needed.
    - Set environment variables: `NODE_ENV=production`, `CLIENT_ORIGIN=https://<your-vercel-domain>`, `TURN_DURATION_SECONDS=30`, `RECONNECT_GRACE_SECONDS=60`, `ROOM_EXPIRATION_MINUTES=60`.
    - Health endpoint: `GET /health`.
    - Note: Disable idle sleep where possible on your Railway service.
