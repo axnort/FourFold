@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: card-room-server
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @card-room/shared build && pnpm --filter @card-room/server build
+    startCommand: node apps/server/dist/index.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_ORIGIN
+        sync: false

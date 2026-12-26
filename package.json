@@ -1,0 +1,29 @@
+{
+  "name": "card-room",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Private real-time Big Two / Capsa Banting-inspired card game for 2-4 friends",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @card-room/shared build && concurrently -n server,web -c green,cyan \"pnpm --filter @card-room/server dev\" \"pnpm --filter @card-room/web dev\"",
+    "build": "pnpm --filter @card-room/shared build && pnpm --filter @card-room/server build && pnpm --filter @card-room/web build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @card-room/shared typecheck && pnpm --filter @card-room/server typecheck && pnpm --filter @card-room/web typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.26.0",
+    "vitest": "^3.1.0"
+  }
+}

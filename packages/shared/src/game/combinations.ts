@@ -1,0 +1,136 @@
+import {
+  COMBINATION_LABELS,
+  DEFAULT_GAME_RULES,
+  SUIT_SYMBOLS,
+  type GameRulesConfig,
+} from '../constants/index.js';
+import type { Card, EvaluatedCombination } from '../types/index.js';
+import { getRankValue, getSuitValue, hasDuplicateCards, highestSuit, sortCards } from './rules.js';
+
+function groupByRank(cards: Card[]): Map<string, Card[]> {
+  const map = new Map<string, Card[]>();
+  for (const card of cards) {
+    const existing = map.get(card.rank);
+    if (existing) {
+      existing.push(card);
+    } else {
+      map.set(card.rank, [card]);
+    }
+  }
+  return map;
+}
+
+export function evaluateCombination(
+  inputCards: Card[],
+  config: GameRulesConfig = DEFAULT_GAME_RULES,
+): EvaluatedCombination | null {
+  if (inputCards.length === 0) return null;
+  if (hasDuplicateCards(inputCards)) return null;
+
+  const cards = sortCards(inputCards, config);
+  const n = cards.length;
+
+  // Single
+  if (n === 1) {
+    const c = cards[0];
+    return {
+      type: 'single',
+      cards,
+      length: 1,
+      primaryRank: getRankValue(c.rank, config),
+      primarySuit: getSuitValue(c.suit, config),
+      label: `${COMBINATION_LABELS.single} · ${c.rank}${SUIT_SYMBOLS[c.suit]}`,
+    };
+  }
+
+  // Double
+  if (n === 2) {
+    if (cards[0].rank !== cards[1].rank) return null;
+    return {
+      type: 'double',
+      cards,
+      length: 2,
+      primaryRank: getRankValue(cards[0].rank, config),
+      primarySuit: highestSuit(cards, config),
+      label: `${COMBINATION_LABELS.double} · ${cards[0].rank}s`,
+    };
+  }
+
+  // Triple
+  if (n === 3) {
+    if (cards[0].rank !== cards[1].rank || cards[1].rank !== cards[2].rank) return null;
+    return {
+      type: 'triple',
+      cards,
+      length: 3,
+      primaryRank: getRankValue(cards[0].rank, config),
+      primarySuit: highestSuit(cards, config),
+      label: `${COMBINATION_LABELS.triple} · ${cards[0].rank}s`,
+    };
+  }
+
+  // Boom (Bomb) - 4 cards of the same rank
+  if (n === config.boomSize) {
+    const groups = groupByRank(cards);
+    if (groups.size === 1) {
+      return {
+        type: 'boom',
+        cards,
+        length: n,
+        primaryRank: getRankValue(cards[0].rank, config),
+        primarySuit: highestSuit(cards, config),
+        label: `${COMBINATION_LABELS.boom} · Four ${cards[0].rank}s`,
+      };
+    }
+    return null;
+  }
+
+  // 5+ cards: Full House (exact 5) or Straight (>= straightMinLength)
+  if (n === 5) {
+    const groups = groupByRank(cards);
+    if (groups.size === 2) {
+      const entries = [...groups.values()];
+      const triple = entries.find((g) => g.length === 3);
+      const pair = entries.find((g) => g.length === 2);
+      if (triple && pair) {
+        return {
+          type: 'fullHouse',
+          cards,
+          length: 5,
+          primaryRank: getRankValue(triple[0].rank, config),
+          secondaryRank: getRankValue(pair[0].rank, config),
+          primarySuit: highestSuit(triple, config),
+          secondarySuit: highestSuit(pair, config),
+          label: `${COMBINATION_LABELS.fullHouse} · ${triple[0].rank}s over ${pair[0].rank}s`,
+        };
+      }
+    }
+  }
+
+  // Straight (Urutan)
+  if (n >= config.straightMinLength) {
+    if (!config.straightAllowRank2 && cards.some((c) => c.rank === '2')) {
+      return null;
+    }
+
+    const rankValues = cards.map((c) => getRankValue(c.rank, config));
+    // Must be strictly consecutive distinct ranks (no wraparound)
+    for (let i = 1; i < rankValues.length; i++) {
+      if (rankValues[i] !== rankValues[i - 1] + 1) {
+        return null;
+      }
+    }
+
+    const highCard = cards[cards.length - 1];
+    return {
+      type: 'straight',
+      cards,
+      length: n,
+      primaryRank: rankValues[rankValues.length - 1],
+      primarySuit: getSuitValue(highCard.suit, config),
+      label: `${COMBINATION_LABELS.straight} · ${cards[0].rank}–${highCard.rank}`,
+    };
+  }
+
+  return null;
+}

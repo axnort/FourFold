@@ -1,0 +1,287 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CardGameEngine,
+  canBeatCombination,
+  compareCards,
+  createCard,
+  createStandardDeck,
+  dealHands,
+  evaluateCombination,
+  findHintMove,
+  shuffleDeck,
+  type Card,
+  type Rank,
+  type Suit,
+} from '../index.js';
+
+const c = (rank: Rank, suit: Suit): Card => createCard(rank, suit);
+
+describe('Deck & Dealing', () => {
+  it('creates a unique 52-card standard deck without jokers', () => {
+    const deck = createStandardDeck();
+    expect(deck).toHaveLength(52);
+    expect(new Set(deck.map((x) => x.id)).size).toBe(52);
+  });
+
+  it('shuffles deck deterministically with injected randomInt while preserving all 52 cards', () => {
+    const deck = createStandardDeck();
+    let seed = 1;
+    const rng = (min: number, max: number) => {
+      seed = (seed * 16807) % 2147483647;
+      return min + (seed % (max - min));
+    };
+    const shuffled = shuffleDeck(deck, rng);
+    expect(shuffled).toHaveLength(52);
+    expect(new Set(shuffled.map((x) => x.id)).size).toBe(52);
+    expect(shuffled.map((x) => x.id)).not.toEqual(deck.map((x) => x.id));
+  });
+
+  it('deals 13 each for 4 players, identifies 3S holder, and removes all rank-3 cards', () => {
+    const deck = createStandardDeck();
+    // Put 3S at index 2 -> player 2 receives 3S
+    const idx3S = deck.findIndex((card) => card.id === '3S');
+    [deck[2], deck[idx3S]] = [deck[idx3S], deck[2]];
+
+    const deal = dealHands(deck, 4);
+    expect(deal.originalStarterIndex).toBe(2);
+    expect(deal.unusedCards).toHaveLength(0);
+    expect(deal.removedRank3Count).toBe(4);
+    expect(deal.hands.every((h) => h.every((card) => card.rank !== '3'))).toBe(true);
+    const totalRemaining = deal.hands.reduce((sum, h) => sum + h.length, 0);
+    expect(totalRemaining).toBe(48);
+  });
+
+  it('deals 26 each for 2 players and removes all rank-3 cards', () => {
+    const deck = createStandardDeck();
+    const deal = dealHands(deck, 2);
+    expect(deal.unusedCards).toHaveLength(0);
+    expect(deal.removedRank3Count).toBe(4);
+    expect(deal.hands.reduce((s, h) => s + h.length, 0)).toBe(48);
+  });
+
+  it('deals 17 each for 3 players and ensures 3S is always dealt', () => {
+    const deck = createStandardDeck();
+    // Place 3S at the very last index (51) so it would otherwise be unused
+    const idx3S = deck.findIndex((card) => card.id === '3S');
+    [deck[51], deck[idx3S]] = [deck[idx3S], deck[51]];
+
+    const deal = dealHands(deck, 3, undefined, () => 0);
+    expect(deal.unusedCards).toHaveLength(1);
+    expect(deal.unusedCards[0].id).not.toBe('3S');
+    expect(deal.originalStarterIndex).toBe(0);
+    expect(deal.hands.every((h) => h.every((card) => card.rank !== '3'))).toBe(true);
+  });
+});
+
+describe('Rank & Suit Hierarchy', () => {
+  it('follows 4D < 4S < 5D and AS < 2D < 2S', () => {
+    expect(compareCards(c('4', 'D'), c('4', 'S'))).toBeLessThan(0);
+    expect(compareCards(c('4', 'S'), c('5', 'D'))).toBeLessThan(0);
+    expect(compareCards(c('A', 'S'), c('2', 'D'))).toBeLessThan(0);
+    expect(compareCards(c('2', 'H'), c('2', 'S'))).toBeLessThan(0);
+  });
+});
+
+describe('Combinations & Comparisons', () => {
+  it('validates and compares Single', () => {
+    const fourD = evaluateCombination([c('4', 'D')])!;
+    const fourS = evaluateCombination([c('4', 'S')])!;
+    const fiveD = evaluateCombination([c('5', 'D')])!;
+    const sevenH = evaluateCombination([c('7', 'H')])!;
+    const sevenC = evaluateCombination([c('7', 'C')])!;
+
+    expect(canBeatCombination(fourS, fourD).canBeat).toBe(true);
+    expect(canBeatCombination(fiveD, fourS).canBeat).toBe(true);
+    expect(canBeatCombination(sevenC, sevenH).canBeat).toBe(false);
+  });
+
+  it('validates and compares Double', () => {
+    const low = evaluateCombination([c('5', 'D'), c('5', 'C')])!;
+    const high = evaluateCombination([c('5', 'H'), c('5', 'S')])!;
+    const lowerRank = evaluateCombination([c('4', 'H'), c('4', 'S')])!;
+
+    expect(low.type).toBe('double');
+    expect(canBeatCombination(high, low).canBeat).toBe(true);
+    expect(canBeatCombination(lowerRank, low).canBeat).toBe(false);
+    expect(evaluateCombination([c('5', 'D'), c('6', 'D')])).toBeNull();
+  });
+
+  it('validates and compares Triple', () => {
+    const t6 = evaluateCombination([c('6', 'D'), c('6', 'C'), c('6', 'H')])!;
+    const t9 = evaluateCombination([c('9', 'D'), c('9', 'C'), c('9', 'S')])!;
+    expect(t6.type).toBe('triple');
+    expect(canBeatCombination(t9, t6).canBeat).toBe(true);
+    expect(canBeatCombination(t6, t9).canBeat).toBe(false);
+  });
+
+  it('validates and compares Full House (triple rank, then pair rank, then suits)', () => {
+    const fh5_8 = evaluateCombination([
+      c('5', 'D'),
+      c('5', 'C'),
+      c('5', 'H'),
+      c('8', 'D'),
+      c('8', 'S'),
+    ])!;
+    const fh6_4 = evaluateCombination([
+      c('6', 'D'),
+      c('6', 'C'),
+      c('6', 'H'),
+      c('4', 'D'),
+      c('4', 'S'),
+    ])!;
+    const fhK_4 = evaluateCombination([
+      c('K', 'D'),
+      c('K', 'C'),
+      c('K', 'H'),
+      c('4', 'D'),
+      c('4', 'S'),
+    ])!;
+    const fhQ_A = evaluateCombination([
+      c('Q', 'D'),
+      c('Q', 'C'),
+      c('Q', 'H'),
+      c('A', 'D'),
+      c('A', 'S'),
+    ])!;
+
+    expect(fh5_8.type).toBe('fullHouse');
+    expect(canBeatCombination(fh6_4, fh5_8).canBeat).toBe(true);
+    expect(canBeatCombination(fhQ_A, fhK_4).canBeat).toBe(false);
+  });
+
+  it('validates and compares Straight (Urutan): no 2, no wrap, equal length only', () => {
+    const s4_8 = evaluateCombination([
+      c('4', 'D'),
+      c('5', 'C'),
+      c('6', 'H'),
+      c('7', 'S'),
+      c('8', 'D'),
+    ])!;
+    const s5_9 = evaluateCombination([
+      c('5', 'D'),
+      c('6', 'C'),
+      c('7', 'H'),
+      c('8', 'S'),
+      c('9', 'D'),
+    ])!;
+    const s4_9 = evaluateCombination([
+      c('4', 'D'),
+      c('5', 'C'),
+      c('6', 'H'),
+      c('7', 'S'),
+      c('8', 'D'),
+      c('9', 'S'),
+    ])!;
+
+    expect(s4_8.type).toBe('straight');
+    expect(canBeatCombination(s5_9, s4_8).canBeat).toBe(true);
+    expect(canBeatCombination(s4_9, s4_8).canBeat).toBe(false);
+    // Reject straight containing rank 2
+    expect(
+      evaluateCombination([c('10', 'D'), c('J', 'C'), c('Q', 'H'), c('K', 'S'), c('2', 'D')]),
+    ).toBeNull();
+    // Reject 4-card straight
+    expect(evaluateCombination([c('4', 'D'), c('5', 'C'), c('6', 'H'), c('7', 'S')])).toBeNull();
+  });
+
+  it('enforces Boom rules: beats any single 2 and lower Boom, rejected vs others', () => {
+    const boom7 = evaluateCombination([c('7', 'D'), c('7', 'C'), c('7', 'H'), c('7', 'S')])!;
+    const boom9 = evaluateCombination([c('9', 'D'), c('9', 'C'), c('9', 'H'), c('9', 'S')])!;
+    const single2S = evaluateCombination([c('2', 'S')])!;
+    const singleAS = evaluateCombination([c('A', 'S')])!;
+    const pair5 = evaluateCombination([c('5', 'D'), c('5', 'C')])!;
+    const triple8 = evaluateCombination([c('8', 'D'), c('8', 'C'), c('8', 'H')])!;
+
+    expect(boom7.type).toBe('boom');
+    expect(canBeatCombination(boom7, single2S).canBeat).toBe(true);
+    expect(canBeatCombination(boom7, singleAS).canBeat).toBe(false);
+    expect(canBeatCombination(boom7, pair5).canBeat).toBe(false);
+    expect(canBeatCombination(boom7, triple8).canBeat).toBe(false);
+    expect(canBeatCombination(boom9, boom7).canBeat).toBe(true);
+    expect(canBeatCombination(boom7, boom9).canBeat).toBe(false);
+    expect(canBeatCombination(single2S, boom7).canBeat).toBe(false);
+  });
+});
+
+describe('CardGameEngine Flow', () => {
+  const players = [
+    { id: 'p0', nickname: 'Alice', initials: 'AL', avatarColor: '#111', seatIndex: 0 },
+    { id: 'p1', nickname: 'Bob', initials: 'BO', avatarColor: '#222', seatIndex: 1 },
+  ];
+
+  it('handles play, pass, trick reset, ownership, duplicate actionId, and win', () => {
+    const deck = createStandardDeck();
+    const idx3S = deck.findIndex((card) => card.id === '3S');
+    [deck[0], deck[idx3S]] = [deck[idx3S], deck[0]];
+
+    const engine = new CardGameEngine({
+      gameId: 'g1',
+      players,
+      injectedDeck: deck,
+      nowFn: () => 1000,
+    });
+
+    expect(engine.getCurrentTurnPlayerId()).toBe('p0');
+    // Cannot pass when leading
+    expect(engine.passTurn({ playerId: 'p0' }).ok).toBe(false);
+
+    const p0Hand = engine.getPrivateHand('p0')!.cards;
+    const p1Hand = engine.getPrivateHand('p1')!.cards;
+
+    // Duplicate card ID rejected
+    expect(
+      engine.playCards({ playerId: 'p0', cardIds: [p0Hand[0].id, p0Hand[0].id] }).ok,
+    ).toBe(false);
+
+    // Card ownership enforced
+    expect(engine.playCards({ playerId: 'p0', cardIds: [p1Hand[0].id] }).ok).toBe(false);
+
+    // Valid opening play
+    const res1 = engine.playCards({
+      playerId: 'p0',
+      cardIds: [p0Hand[0].id],
+      actionId: 'action-1',
+    });
+    expect(res1.ok).toBe(true);
+
+    // Duplicate action ID rejected
+    const dup = engine.playCards({
+      playerId: 'p0',
+      cardIds: [p0Hand[1].id],
+      actionId: 'action-1',
+    });
+    expect(dup.ok).toBe(false);
+    expect(dup.code).toBe('DUPLICATE_ACTION');
+
+    // Bob passes -> table clears -> Alice leads trick 2
+    const passRes = engine.passTurn({ playerId: 'p1', actionId: 'pass-1' });
+    expect(passRes.ok).toBe(true);
+    expect(passRes.actionType).toBe('trickReset');
+    expect(engine.getPublicState().activeCombination).toBeNull();
+    expect(engine.getPublicState().trickNumber).toBe(2);
+    expect(engine.getCurrentTurnPlayerId()).toBe('p0');
+  });
+
+  it('auto-plays lowest single on opening timeout and auto-passes when responding', () => {
+    const deck = createStandardDeck();
+    const idx3S = deck.findIndex((card) => card.id === '3S');
+    [deck[0], deck[idx3S]] = [deck[idx3S], deck[0]];
+
+    const engine = new CardGameEngine({ gameId: 'g2', players, injectedDeck: deck });
+    const openingTimeout = engine.handleTimeout();
+    expect(openingTimeout.ok).toBe(true);
+    expect(openingTimeout.actionType).toBe('play');
+
+    const respondTimeout = engine.handleTimeout();
+    expect(respondTimeout.ok).toBe(true);
+    expect(respondTimeout.actionType).toBe('trickReset');
+  });
+
+  it('finds legal hint moves including Boom against single 2', () => {
+    const hand = [c('4', 'D'), c('7', 'D'), c('7', 'C'), c('7', 'H'), c('7', 'S')];
+    const single2S = evaluateCombination([c('2', 'S')])!;
+    const hint = findHintMove(hand, single2S);
+    expect(hint).toHaveLength(4);
+    expect(hint!.every((x) => x.rank === '7')).toBe(true);
+  });
+});

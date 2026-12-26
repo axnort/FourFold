@@ -1,0 +1,180 @@
+import type { AddressInfo } from 'node:net';
+import type {
+  ClientToServerEvents,
+  PrivateHandPayload,
+  RoomCreatedPayload,
+  ServerToClientEvents,
+} from '@card-room/shared';
+import { io as ioc, type Socket } from 'socket.io-client';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createCardRoomServer, type ServerInstance } from '../index.js';
+
+type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+function connectClient(url: string): Promise<TestSocket> {
+  return new Promise((resolve, reject) => {
+    const socket = ioc(url, { transports: ['websocket'], forceNew: true });
+    socket.once('connect', () => resolve(socket));
+    socket.once('connect_error', reject);
+  });
+}
+
+describe('Socket.IO Multiplayer Integration', () => {
+  let server: ServerInstance;
+  let url: string;
+  const sockets: TestSocket[] = [];
+
+  beforeAll(async () => {
+    server = createCardRoomServer({
+      PORT: '0',
+      NODE_ENV: 'test',
+      CLIENT_ORIGIN: '*',
+      TURN_DURATION_SECONDS: '30',
+      RECONNECT_GRACE_SECONDS: '10',
+    });
+    await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
+    const addr = server.httpServer.address() as AddressInfo;
+    url = `http://127.0.0.1:${addr.port}`;
+  });
+
+  afterAll(async () => {
+    for (const s of sockets) s.disconnect();
+    if (server) await server.close();
+  });
+
+  it('supports room create, join, capacity limit, start permissions, private hand isolation, chat isolation, and reconnect', async () => {
+    const c1 = await connectClient(url);
+    const c2 = await connectClient(url);
+    const c3 = await connectClient(url);
+    const c4 = await connectClient(url);
+    const c5 = await connectClient(url);
+    const outsider = await connectClient(url);
+    sockets.push(c1, c2, c3, c4, c5, outsider);
+
+    // Create Room A
+    const created = await new Promise<RoomCreatedPayload>((resolve, reject) => {
+      c1.emit('room:create', { nickname: 'Alice' }, (res) => {
+        if (res?.ok) resolve(res.data);
+        else reject(new Error(res?.error.message));
+      });
+    });
+    const code = created.room.code;
+
+    // Create separate Room B for chat isolation test
+    await new Promise<void>((resolve, reject) => {
+      outsider.emit('room:create', { nickname: 'Outsider' }, (res) => {
+        if (res?.ok) resolve();
+        else reject(new Error(res?.error.message));
+      });
+    });
+
+    // Join 3 more players into Room A
+    const join = (sock: TestSocket, name: string) =>
+      new Promise<{ sessionToken: string; playerId: string }>((resolve, reject) => {
+        sock.emit('room:join', { roomCode: code, nickname: name }, (res) => {
+          if (res?.ok) resolve(res.data.session);
+          else reject(new Error(res?.error.message));
+        });
+      });
+
+    const s2 = await join(c2, 'Bob');
+    const s3 = await join(c3, 'Cara');
+    const s4 = await join(c4, 'Dan');
+
+    // 5th player rejected (ROOM_FULL)
+    const fifth = await new Promise<{ ok: boolean; code?: string }>((resolve) => {
+      c5.emit('room:join', { roomCode: code, nickname: 'Eve' }, (res) => {
+        resolve({ ok: Boolean(res?.ok), code: res?.ok ? undefined : res?.error.code });
+      });
+    });
+    expect(fifth.ok).toBe(false);
+    expect(fifth.code).toBe('ROOM_FULL');
+
+    // Non-host cannot start
+    const nonHostStart = await new Promise<{ ok: boolean; code?: string }>((resolve) => {
+      c2.emit('room:start', { roomCode: code, sessionToken: s2.sessionToken }, (res) => {
+        resolve({ ok: Boolean(res?.ok), code: res?.ok ? undefined : res?.error.code });
+      });
+    });
+    expect(nonHostStart.ok).toBe(false);
+    expect(nonHostStart.code).toBe('NOT_HOST');
+
+    // Ready everyone
+    for (const [sock, tok] of [
+      [c2, s2.sessionToken],
+      [c3, s3.sessionToken],
+      [c4, s4.sessionToken],
+    ] as const) {
+      await new Promise<void>((resolve) => {
+        sock.emit('room:ready', { roomCode: code, sessionToken: tok, ready: true }, () =>
+          resolve(),
+        );
+      });
+    }
+
+    // Listen for private hands before starting
+    const waitHand = (sock: TestSocket) =>
+      new Promise<PrivateHandPayload>((resolve) => {
+        sock.once('game:privateHand', resolve);
+      });
+
+    const h1P = waitHand(c1);
+    const h2P = waitHand(c2);
+    const h3P = waitHand(c3);
+    const h4P = waitHand(c4);
+
+    // Host starts game
+    const startRes = await new Promise<{ ok: boolean }>((resolve) => {
+      c1.emit('room:start', { roomCode: code, sessionToken: created.session.sessionToken }, (res) =>
+        resolve({ ok: Boolean(res?.ok) }),
+      );
+    });
+    expect(startRes.ok).toBe(true);
+
+    const [h1, h2, h3, h4] = await Promise.all([h1P, h2P, h3P, h4P]);
+    const allIds = [...h1.cards, ...h2.cards, ...h3.cards, ...h4.cards].map((c) => c.id);
+    // 48 cards total (all rank 3 removed) and strictly disjoint private hands
+    expect(allIds.length).toBe(48);
+    expect(new Set(allIds).size).toBe(48);
+    expect(allIds.every((id) => !id.startsWith('3'))).toBe(true);
+
+    // Room-scoped chat isolation
+    let outsiderGotMessage = false;
+    outsider.on('chat:message', (msg) => {
+      if (msg.text === 'secret-room-a-chat') outsiderGotMessage = true;
+    });
+
+    const chatReceived = new Promise<string>((resolve) => {
+      c2.on('chat:message', (msg) => {
+        if (msg.text === 'secret-room-a-chat') resolve(msg.text);
+      });
+    });
+
+    c1.emit('chat:send', {
+      roomCode: code,
+      sessionToken: created.session.sessionToken,
+      text: 'secret-room-a-chat',
+    });
+
+    expect(await chatReceived).toBe('secret-room-a-chat');
+    await new Promise((r) => setTimeout(r, 80));
+    expect(outsiderGotMessage).toBe(false);
+
+    // Reconnection & session recovery
+    c2.disconnect();
+    await new Promise((r) => setTimeout(r, 60));
+    const c2New = await connectClient(url);
+    sockets.push(c2New);
+
+    const restored = await new Promise<{ ok: boolean; handCount: number }>((resolve) => {
+      c2New.emit('session:resume', { roomCode: code, sessionToken: s2.sessionToken }, (res) => {
+        resolve({
+          ok: Boolean(res?.ok),
+          handCount: res?.ok && res.data.privateHand ? res.data.privateHand.cards.length : 0,
+        });
+      });
+    });
+    expect(restored.ok).toBe(true);
+    expect(restored.handCount).toBe(h2.cards.length);
+  });
+});

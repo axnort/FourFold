@@ -1,0 +1,421 @@
+import {
+  DEFAULT_GAME_RULES,
+  type GameRulesConfig,
+} from '../constants/index.js';
+import type {
+  Card,
+  EvaluatedCombination,
+  GameFinishedSummary,
+  GamePublicState,
+  LastPlayInfo,
+  PrivateHandPayload,
+} from '../types/index.js';
+import { createStandardDeck, dealHands, shuffleDeck, type RandomIntFn } from './deck.js';
+import { sortCards } from './rules.js';
+import { TurnManager } from './turn-manager.js';
+import { validatePassMove, validatePlayMove } from './validator.js';
+
+export interface EnginePlayerInit {
+  id: string;
+  nickname: string;
+  initials: string;
+  avatarColor: string;
+  seatIndex: number;
+  isOnline?: boolean;
+}
+
+interface InternalPlayer extends EnginePlayerInit {
+  hand: Card[];
+  hasPassed: boolean;
+  isOnline: boolean;
+}
+
+export interface EngineActionResult {
+  ok: boolean;
+  code?: string;
+  message?: string;
+  actionType?: 'play' | 'pass' | 'trickReset' | 'finished';
+  combination?: EvaluatedCombination;
+  trickWinnerId?: string;
+  trickWinnerNickname?: string;
+  finished?: GameFinishedSummary;
+}
+
+export interface GameEngineOptions {
+  gameId: string;
+  roundNumber?: number;
+  players: EnginePlayerInit[];
+  config?: Partial<GameRulesConfig>;
+  injectedDeck?: Card[];
+  randomInt?: RandomIntFn;
+  nowFn?: () => number;
+}
+
+export class CardGameEngine {
+  readonly gameId: string;
+  readonly roundNumber: number;
+  readonly config: GameRulesConfig;
+
+  private players: InternalPlayer[];
+  private currentTurnIndex: number;
+  private openingPlayerId: string;
+  private activeCombination: EvaluatedCombination | null = null;
+  private lastSuccessfulPlayerId: string | null = null;
+  private lastPlay: LastPlayInfo | null = null;
+  private consecutivePasses = 0;
+  private trickNumber = 1;
+  private stateVersion = 1;
+  private turnDeadline: number;
+  private status: 'playing' | 'finished' = 'playing';
+  private finished: GameFinishedSummary | null = null;
+  private removedRank3Count: number;
+  private unusedCardCount: number;
+  private processedActionIds = new Set<string>();
+  private lastActionNote: string | null = null;
+  private nowFn: () => number;
+
+  constructor(options: GameEngineOptions) {
+    this.gameId = options.gameId;
+    this.roundNumber = options.roundNumber ?? 1;
+    this.config = { ...DEFAULT_GAME_RULES, ...options.config };
+    this.nowFn = options.nowFn ?? (() => Date.now());
+
+    const deck = options.injectedDeck
+      ? [...options.injectedDeck]
+      : shuffleDeck(createStandardDeck(), options.randomInt);
+
+    const deal = dealHands(deck, options.players.length, this.config, options.randomInt);
+
+    this.players = options.players.map((p, idx) => ({
+      ...p,
+      isOnline: p.isOnline ?? true,
+      hand: deal.hands[idx],
+      hasPassed: false,
+    }));
+
+    this.removedRank3Count = deal.removedRank3Count;
+    this.unusedCardCount = deal.unusedCards.length;
+    this.currentTurnIndex = deal.originalStarterIndex;
+    this.openingPlayerId = this.players[this.currentTurnIndex].id;
+    this.turnDeadline = TurnManager.computeTurnDeadline(
+      this.nowFn(),
+      this.config.turnDurationSeconds,
+    );
+    this.lastActionNote = `${this.players[this.currentTurnIndex].nickname} held 3♠ and opens the round.`;
+  }
+
+  getStateVersion(): number {
+    return this.stateVersion;
+  }
+
+  getTurnDeadline(): number {
+    return this.turnDeadline;
+  }
+
+  getStatus(): 'playing' | 'finished' {
+    return this.status;
+  }
+
+  getCurrentTurnPlayerId(): string {
+    return this.players[this.currentTurnIndex].id;
+  }
+
+  getPrivateHand(playerId: string): PrivateHandPayload | null {
+    const player = this.players.find((p) => p.id === playerId);
+    if (!player) return null;
+    return {
+      gameId: this.gameId,
+      stateVersion: this.stateVersion,
+      cards: [...player.hand],
+      originalThreeSpadesHolder: player.id === this.openingPlayerId,
+    };
+  }
+
+  setPlayerOnline(playerId: string, isOnline: boolean): void {
+    const player = this.players.find((p) => p.id === playerId);
+    if (player && player.isOnline !== isOnline) {
+      player.isOnline = isOnline;
+      this.stateVersion++;
+    }
+  }
+
+  getPublicState(): GamePublicState {
+    const currentPlayerId = this.players[this.currentTurnIndex].id;
+    return {
+      gameId: this.gameId,
+      status: this.status,
+      roundNumber: this.roundNumber,
+      trickNumber: this.trickNumber,
+      stateVersion: this.stateVersion,
+      players: this.players.map((p) => ({
+        id: p.id,
+        nickname: p.nickname,
+        initials: p.initials,
+        avatarColor: p.avatarColor,
+        seatIndex: p.seatIndex,
+        cardCount: p.hand.length,
+        isOnline: p.isOnline,
+        hasPassed: p.hasPassed,
+        isCurrentTurn: this.status === 'playing' && p.id === currentPlayerId,
+        isLastPlayed: p.id === this.lastSuccessfulPlayerId,
+      })),
+      currentTurnPlayerId: currentPlayerId,
+      openingPlayerId: this.openingPlayerId,
+      activeCombination: this.activeCombination,
+      lastSuccessfulPlayerId: this.lastSuccessfulPlayerId,
+      lastPlay: this.lastPlay,
+      consecutivePasses: this.consecutivePasses,
+      isNewTrick: this.activeCombination === null,
+      turnDeadline: this.turnDeadline,
+      turnDurationSeconds: this.config.turnDurationSeconds,
+      removedRank3Count: this.removedRank3Count,
+      unusedCardCount: this.unusedCardCount,
+      finished: this.finished,
+      lastActionNote: this.lastActionNote,
+    };
+  }
+
+  playCards(params: {
+    playerId: string;
+    cardIds: string[];
+    expectedStateVersion?: number;
+    actionId?: string;
+  }): EngineActionResult {
+    if (params.actionId && this.processedActionIds.has(params.actionId)) {
+      return { ok: false, code: 'DUPLICATE_ACTION', message: 'Duplicate action ignored.' };
+    }
+    if (
+      params.expectedStateVersion !== undefined &&
+      params.expectedStateVersion !== this.stateVersion
+    ) {
+      return {
+        ok: false,
+        code: 'STALE_STATE',
+        message: 'Game state has changed. Please try again.',
+      };
+    }
+
+    const playerIndex = this.players.findIndex((p) => p.id === params.playerId);
+    if (playerIndex === -1) {
+      return { ok: false, code: 'NOT_IN_GAME', message: 'Player is not part of this game.' };
+    }
+
+    const player = this.players[playerIndex];
+    const validation = validatePlayMove({
+      playerHand: player.hand,
+      selectedCardIds: params.cardIds,
+      activeCombination: this.activeCombination,
+      isPlayerTurn: playerIndex === this.currentTurnIndex,
+      gameFinished: this.status === 'finished',
+      config: this.config,
+    });
+
+    if (!validation.valid || !validation.combination) {
+      return {
+        ok: false,
+        code: validation.code ?? 'INVALID_MOVE',
+        message: validation.message ?? 'Invalid move.',
+      };
+    }
+
+    if (params.actionId) this.processedActionIds.add(params.actionId);
+
+    const playedSet = new Set(params.cardIds);
+    player.hand = player.hand.filter((c) => !playedSet.has(c.id));
+    player.hasPassed = false;
+
+    const now = this.nowFn();
+    this.activeCombination = validation.combination;
+    this.lastSuccessfulPlayerId = player.id;
+    this.lastPlay = {
+      playerId: player.id,
+      nickname: player.nickname,
+      combination: validation.combination,
+      timestamp: now,
+    };
+    this.consecutivePasses = 0;
+    this.lastActionNote = `${player.nickname} played ${validation.combination.label}`;
+    this.stateVersion++;
+
+    // Immediate win condition: first player to empty their hand wins
+    if (player.hand.length === 0) {
+      const summary = this.buildWinnerSummary(player, now);
+      this.status = 'finished';
+      this.finished = summary;
+      this.lastActionNote = `${player.nickname} emptied their hand and won!`;
+      return {
+        ok: true,
+        actionType: 'finished',
+        combination: validation.combination,
+        finished: summary,
+      };
+    }
+
+    // Advance turn clockwise
+    this.currentTurnIndex = TurnManager.getNextPlayerIndex(
+      this.currentTurnIndex,
+      this.players.length,
+    );
+    this.turnDeadline = TurnManager.computeTurnDeadline(now, this.config.turnDurationSeconds);
+
+    return {
+      ok: true,
+      actionType: 'play',
+      combination: validation.combination,
+    };
+  }
+
+  passTurn(params: {
+    playerId: string;
+    expectedStateVersion?: number;
+    actionId?: string;
+  }): EngineActionResult {
+    if (params.actionId && this.processedActionIds.has(params.actionId)) {
+      return { ok: false, code: 'DUPLICATE_ACTION', message: 'Duplicate action ignored.' };
+    }
+    if (
+      params.expectedStateVersion !== undefined &&
+      params.expectedStateVersion !== this.stateVersion
+    ) {
+      return {
+        ok: false,
+        code: 'STALE_STATE',
+        message: 'Game state has changed. Please try again.',
+      };
+    }
+
+    const playerIndex = this.players.findIndex((p) => p.id === params.playerId);
+    if (playerIndex === -1) {
+      return { ok: false, code: 'NOT_IN_GAME', message: 'Player is not part of this game.' };
+    }
+
+    const validation = validatePassMove({
+      isPlayerTurn: playerIndex === this.currentTurnIndex,
+      isNewTrick: this.activeCombination === null,
+      gameFinished: this.status === 'finished',
+    });
+
+    if (!validation.valid) {
+      return {
+        ok: false,
+        code: validation.code ?? 'INVALID_PASS',
+        message: validation.message ?? 'Cannot pass right now.',
+      };
+    }
+
+    if (params.actionId) this.processedActionIds.add(params.actionId);
+
+    const player = this.players[playerIndex];
+    player.hasPassed = true;
+    this.consecutivePasses++;
+    const now = this.nowFn();
+    this.stateVersion++;
+
+    if (TurnManager.shouldResetTrick(this.consecutivePasses, this.players.length)) {
+      const winnerIndex = this.players.findIndex((p) => p.id === this.lastSuccessfulPlayerId);
+      const safeWinnerIndex = winnerIndex >= 0 ? winnerIndex : playerIndex;
+      const trickWinner = this.players[safeWinnerIndex];
+
+      // Clear table and reset trick
+      this.activeCombination = null;
+      this.consecutivePasses = 0;
+      this.trickNumber++;
+      for (const p of this.players) {
+        p.hasPassed = false;
+      }
+      this.currentTurnIndex = safeWinnerIndex;
+      this.turnDeadline = TurnManager.computeTurnDeadline(now, this.config.turnDurationSeconds);
+      this.lastActionNote = `Everyone passed. ${trickWinner.nickname} leads Trick ${this.trickNumber}.`;
+
+      return {
+        ok: true,
+        actionType: 'trickReset',
+        trickWinnerId: trickWinner.id,
+        trickWinnerNickname: trickWinner.nickname,
+      };
+    }
+
+    this.lastActionNote = `${player.nickname} passed.`;
+    this.currentTurnIndex = TurnManager.getNextPlayerIndex(
+      this.currentTurnIndex,
+      this.players.length,
+    );
+    this.turnDeadline = TurnManager.computeTurnDeadline(now, this.config.turnDurationSeconds);
+
+    return {
+      ok: true,
+      actionType: 'pass',
+    };
+  }
+
+  handleTimeout(): EngineActionResult {
+    if (this.status === 'finished') {
+      return { ok: false, code: 'GAME_FINISHED', message: 'Game already finished.' };
+    }
+    const current = this.players[this.currentTurnIndex];
+    if (this.activeCombination === null) {
+      // Auto-play lowest single if opening
+      const sorted = sortCards(current.hand, this.config);
+      if (sorted.length === 0) {
+        return { ok: false, code: 'EMPTY_HAND', message: 'No cards left to auto-play.' };
+      }
+      return this.playCards({
+        playerId: current.id,
+        cardIds: [sorted[0].id],
+      });
+    }
+    return this.passTurn({
+      playerId: current.id,
+    });
+  }
+
+  abortForDisconnect(disconnectedPlayerId: string): GameFinishedSummary {
+    const disconnected = this.players.find((p) => p.id === disconnectedPlayerId);
+    const now = this.nowFn();
+    const summary: GameFinishedSummary = {
+      reason: 'playerDisconnected',
+      winnerId: null,
+      winnerNickname: null,
+      winnerAvatarColor: null,
+      winnerInitials: null,
+      disconnectedNickname: disconnected?.nickname ?? 'A player',
+      standings: this.players
+        .map((p) => ({
+          playerId: p.id,
+          nickname: p.nickname,
+          initials: p.initials,
+          avatarColor: p.avatarColor,
+          cardCount: p.hand.length,
+          isWinner: false,
+        }))
+        .sort((a, b) => a.cardCount - b.cardCount),
+      finishedAt: now,
+    };
+    this.status = 'finished';
+    this.finished = summary;
+    this.stateVersion++;
+    this.lastActionNote = `${summary.disconnectedNickname} disconnected. Match ended without a winner.`;
+    return summary;
+  }
+
+  private buildWinnerSummary(winner: InternalPlayer, finishedAt: number): GameFinishedSummary {
+    return {
+      reason: 'winner',
+      winnerId: winner.id,
+      winnerNickname: winner.nickname,
+      winnerInitials: winner.initials,
+      winnerAvatarColor: winner.avatarColor,
+      standings: this.players
+        .map((p) => ({
+          playerId: p.id,
+          nickname: p.nickname,
+          initials: p.initials,
+          avatarColor: p.avatarColor,
+          cardCount: p.hand.length,
+          isWinner: p.id === winner.id,
+        }))
+        .sort((a, b) => a.cardCount - b.cardCount),
+      finishedAt,
+    };
+  }
+}
