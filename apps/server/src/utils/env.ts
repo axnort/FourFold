@@ -7,7 +7,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(0).max(65535).default(4000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   CLIENT_ORIGIN: z.string().min(1).default('http://localhost:3000'),
-  TURN_DURATION_SECONDS: z.coerce.number().int().min(5).max(300).default(30),
+  TURN_DURATION_SECONDS: z.coerce.number().int().min(5).max(300).default(15),
   RECONNECT_GRACE_SECONDS: z.coerce.number().int().min(5).max(600).default(60),
   ROOM_EXPIRATION_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
 });

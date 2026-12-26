@@ -264,7 +264,12 @@ describe('CardGameEngine Flow', () => {
     for (let i = 0; i < 250 && engine.getStatus() === 'playing'; i++) {
       const id = engine.getCurrentTurnPlayerId();
       expect(order).not.toContain(id);
-      expect(engine.handleTimeout().ok).toBe(true);
+      const state = engine.getPublicState();
+      const action =
+        state.isNewTrick && !state.discardingThrees
+          ? engine.playCards({ playerId: id, cardIds: [engine.getPrivateHand(id)!.cards[0].id] })
+          : engine.handleTimeout();
+      expect(action.ok).toBe(true);
       if (!engine.getPrivateHand(id)!.cards.length) order.push(id);
     }
     const result = engine.getPublicState().finished!;
@@ -289,6 +294,18 @@ describe('CardGameEngine Flow', () => {
       nowFn: () => 1000,
     });
 
+    expect(engine.getCurrentTurnPlayerId()).toBe('p0');
+    expect(engine.getPublicState().discardingThrees).toBe(true);
+    expect(engine.getPublicState().players.every((p) => !p.isCurrentTurn)).toBe(true);
+    expect(engine.passTurn({ playerId: 'p0' }).ok).toBe(false);
+    expect(engine.playCards({ playerId: 'p0', cardIds: ['3S'] }).ok).toBe(false);
+    expect(engine.discardThrees('p1').ok).toBe(true);
+    expect(engine.discardThrees('p1').ok).toBe(false);
+    expect(engine.getPublicState().removedRank3Count).toBe(2);
+    expect(engine.discardThrees('p0').ok).toBe(true);
+    expect(engine.getPublicState().discardingThrees).toBe(false);
+    expect(engine.getPublicState().activeCombination).toBeNull();
+    expect(engine.getPublicState().removedRank3Count).toBe(4);
     expect(engine.getCurrentTurnPlayerId()).toBe('p0');
     // Cannot pass when leading
     expect(engine.passTurn({ playerId: 'p0' }).ok).toBe(false);
@@ -330,15 +347,23 @@ describe('CardGameEngine Flow', () => {
     expect(engine.getCurrentTurnPlayerId()).toBe('p0');
   });
 
-  it('auto-plays lowest single on opening timeout and auto-passes when responding', () => {
+  it('clears remaining threes then skips a timed-out lead without taking cards', () => {
     const deck = createStandardDeck();
     const idx3S = deck.findIndex((card) => card.id === '3S');
     [deck[0], deck[idx3S]] = [deck[idx3S], deck[0]];
 
     const engine = new CardGameEngine({ gameId: 'g2', players, injectedDeck: deck });
+    expect(engine.getPublicState().turnDurationSeconds).toBe(15);
+    expect(engine.handleTimeout().actionType).toBe('discard');
+    const before = engine.getPrivateHand('p0')!.cards;
     const openingTimeout = engine.handleTimeout();
     expect(openingTimeout.ok).toBe(true);
-    expect(openingTimeout.actionType).toBe('play');
+    expect(openingTimeout.actionType).toBe('pass');
+    expect(engine.getPrivateHand('p0')!.cards).toEqual(before);
+    expect(engine.getCurrentTurnPlayerId()).toBe('p1');
+    expect(
+      engine.playCards({ playerId: 'p1', cardIds: [engine.getPrivateHand('p1')!.cards[0].id] }).ok,
+    ).toBe(true);
 
     const respondTimeout = engine.handleTimeout();
     expect(respondTimeout.ok).toBe(true);

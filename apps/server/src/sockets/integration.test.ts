@@ -29,7 +29,7 @@ describe('Socket.IO Multiplayer Integration', () => {
       PORT: '0',
       NODE_ENV: 'test',
       CLIENT_ORIGIN: '*',
-      TURN_DURATION_SECONDS: '30',
+      TURN_DURATION_SECONDS: '15',
       RECONNECT_GRACE_SECONDS: '10',
     });
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
@@ -151,14 +151,33 @@ describe('Socket.IO Multiplayer Integration', () => {
     const starter = hands.findIndex((h) => h.cards.some((c) => c.id === '3S'));
     expect(watched.data.game?.currentTurnPlayerId).toBe(watched.data.players[starter].id);
     expect(hands[starter].originalThreeSpadesHolder).toBe(true);
-    const played = await [c1, c2, c3, c4][starter].emitWithAck('game:play', {
-      roomCode: code,
-      sessionToken: [created.session, s2, s3, s4][starter].sessionToken,
-      expectedStateVersion: watched.data.game!.stateVersion,
-      actionId: 'manual-three',
-      cardIds: ['3S'],
-    });
-    expect(played?.ok).toBe(true);
+    const clients = [c1, c2, c3, c4];
+    const game = watched.data.game!;
+    expect(game.discardingThrees).toBe(true);
+    const opened = new Promise<void>((resolve) =>
+      c5.on('room:updated', (r) => {
+        if (r.game && !r.game.discardingThrees) {
+          expect(r.game.currentTurnPlayerId).toBe(game.openingPlayerId);
+          expect(r.game.activeCombination).toBeNull();
+          expect(r.game.removedRank3Count).toBe(4);
+          resolve();
+        }
+      }),
+    );
+    const acks = await Promise.all(
+      clients.map((s, i) =>
+        hands[i].cards.some((c) => c.rank === '3')
+          ? s.emitWithAck('game:discardThrees', game.gameId)
+          : null,
+      ),
+    );
+    expect(acks.every((a) => !a || a.ok)).toBe(true);
+    await opened;
+    const emote = new Promise<string>((resolve) =>
+      c5.once('game:emote', (e) => resolve(e.playerId)),
+    );
+    c1.emit('game:emote', 0);
+    expect(await emote).toBe(created.session.playerId);
 
     // Room-scoped chat isolation
     let outsiderGotMessage = false;
@@ -200,6 +219,6 @@ describe('Socket.IO Multiplayer Integration', () => {
     expect(await update).toBe(code);
     expect(leaked).not.toContain('game:privateHand');
     expect(restored.ok).toBe(true);
-    expect(restored.handCount).toBe(h2.cards.length - (starter === 1 ? 1 : 0));
+    expect(restored.handCount).toBe(h2.cards.filter((c) => c.rank !== '3').length);
   });
 });

@@ -3,6 +3,7 @@
 import type { RoomPublicState } from '@card-room/shared';
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import { TableSignals } from '@/game/TableSignals';
 import { Eye } from 'lucide-react';
 import { PlayingCard } from '@/cards/PlayingCard';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import type { GameSocket } from '@/lib/socket';
 import { SOCKET_URL, cn } from '@/lib/utils';
 
 export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }) {
+  const [viewer, setViewer] = useState<GameSocket>();
   const [room, setRoom] = useState<RoomPublicState | null>(null);
   const [notice, setNotice] = useState('Connecting…');
   useEffect(() => {
@@ -17,6 +19,7 @@ export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }
       forceNew: true,
       transports: ['websocket', 'polling'],
     });
+    setViewer(socket);
     socket.on('connect', () => {
       socket.timeout(8000).emit('room:watch', code, (error, res) => {
         if (error) return setNotice('No response. Leave and try again.');
@@ -59,19 +62,29 @@ export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }
           room && (
             <>
               <section className="rounded-3xl bg-[#194C38] border-4 border-[#34473D] text-center px-3 py-9 space-y-5">
+                {game && viewer && <TableSignals game={game} myTurn={false} spectator={viewer} />}
+                {game && (
+                  <p className="text-amber-200">
+                    Pemegang 3♠ ·{' '}
+                    {game.players.find((p) => p.id === game.openingPlayerId)?.nickname}
+                  </p>
+                )}
                 <h2 className="text-xl font-semibold" aria-live="polite">
                   {result
                     ? 'Round over'
-                    : turn
-                      ? turn.nickname + ' to play'
-                      : 'Waiting for the host to start'}
+                    : game?.discardingThrees
+                      ? 'Buang 3 bersama · ' + game.removedRank3Count + '/4'
+                      : turn
+                        ? turn.nickname + ' to play'
+                        : 'Waiting for the host to start'}
                 </h2>
                 {game && !result && (
                   <>
                     <div className="flex justify-center flex-wrap gap-1">
                       {game.activeCombination?.cards.map((card) => (
                         <PlayingCard key={card.id} card={card} size="sm" />
-                      )) ?? 'New trick'}
+                      )) ??
+                        (game.discardingThrees ? 'Menunggu semua kartu 3 dibuang' : 'Meja kosong')}
                     </div>
                     <p className="text-sm text-emerald-100">
                       Trick {game.trickNumber} · {game.lastActionNote}

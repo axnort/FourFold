@@ -64,6 +64,11 @@ export interface ClientToServerEvents {
     payload: RoomStartInput,
     ack?: (response: AckResponse<{ started: true }>) => void,
   ) => void;
+  'game:discardThrees': (
+    gameId: string,
+    ack: (response: AckResponse<{ discarded: true }>) => void,
+  ) => void;
+  'game:emote': (index: number) => void;
   'game:play': (
     payload: GamePlayInput,
     ack?: (response: AckResponse<{ stateVersion: number }>) => void,
@@ -80,10 +85,7 @@ export interface ClientToServerEvents {
     payload: GameRematchInput,
     ack?: (response: AckResponse<{ reset: true }>) => void,
   ) => void;
-  'chat:send': (
-    payload: ChatSendInput,
-    ack?: (response: AckResponse<ChatMessage>) => void,
-  ) => void;
+  'chat:send': (payload: ChatSendInput, ack?: (response: AckResponse<ChatMessage>) => void) => void;
   'chat:typing': (payload: ChatTypingInput) => void;
   'chat:stopTyping': (payload: ChatTypingInput) => void;
   'session:resume': (
@@ -98,6 +100,7 @@ export interface ServerToClientEvents {
   'room:joined': (payload: RoomJoinedPayload) => void;
   'room:updated': (payload: RoomPublicState) => void;
   'room:closed': (payload: { roomCode: string; reason: string }) => void;
+  'game:emote': (payload: { playerId: string; text: string }) => void;
   'game:started': (payload: GamePublicState) => void;
   'game:state': (payload: GamePublicState) => void;
   'game:privateHand': (payload: PrivateHandPayload) => void;

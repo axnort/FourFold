@@ -7,17 +7,12 @@ import {
   findHintMove,
   type GamePlayerPublic,
 } from '@card-room/shared';
-import {
-  ArrowRight,
-  ArrowUpDown,
-  Clock,
-  Eraser,
-  Lightbulb,
-} from 'lucide-react';
+import { ArrowRight, ArrowUpDown, Clock, Eraser, Lightbulb } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { CardBack, PlayingCard } from '@/cards/PlayingCard';
 import { Button } from '@/components/ui/button';
+import { TableSignals } from './TableSignals';
 import { getSocket } from '@/lib/socket';
 import { cn, createActionId } from '@/lib/utils';
 import { useGameStore } from '@/stores/useGameStore';
@@ -31,17 +26,20 @@ function OpponentSeat({
 }) {
   const posClasses = {
     top: 'top-2 sm:top-3 left-1/2 -translate-x-1/2 flex-col items-center',
-    left: 'left-1 sm:left-3 top-1/2 -translate-y-1/2 flex-col items-center',
-    right: 'right-1 sm:right-3 top-1/2 -translate-y-1/2 flex-col items-center',
+    left: 'left-1 sm:left-3 bottom-6 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 flex-col items-center',
+    right:
+      'right-1 sm:right-3 bottom-6 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 flex-col items-center',
   };
 
-  const statusText = player.finishPlace ? 'Finished' : !player.isOnline
-    ? 'Offline'
-    : player.hasPassed
-      ? 'Passed'
-      : player.isCurrentTurn
-        ? 'Turn'
-        : 'Online';
+  const statusText = player.finishPlace
+    ? 'Selesai'
+    : player.isCurrentTurn
+      ? '▶ Giliran'
+      : !player.isOnline
+        ? 'Offline'
+        : player.hasPassed
+          ? 'Pass'
+          : 'Online';
 
   return (
     <div className={cn('absolute z-10 flex gap-1.5', posClasses[position])}>
@@ -49,7 +47,7 @@ function OpponentSeat({
         className={cn(
           'flex items-center gap-2 rounded-[10px] bg-[#1F2427]/95 border px-2.5 py-1.5 transition-colors',
           player.isCurrentTurn
-            ? 'border-[#4F966B] ring-1 ring-[#4F966B]/40'
+            ? 'border-amber-200 ring-2 ring-amber-300 shadow-[0_0_22px_#fbbf2455]'
             : 'border-[#353B3E]',
         )}
       >
@@ -72,10 +70,10 @@ function OpponentSeat({
           <p
             className={cn(
               'text-[10px]',
-              player.hasPassed
-                ? 'text-[#E88A8A]'
-                : player.isCurrentTurn
-                  ? 'text-[#7DD3A2]'
+              player.isCurrentTurn
+                ? 'text-amber-200 font-bold'
+                : player.hasPassed
+                  ? 'text-red-300'
                   : 'text-[#9CA3AF]',
             )}
           >
@@ -113,7 +111,7 @@ export function GameTable() {
   const setPendingAction = useGameStore((s) => s.setPendingAction);
   const showToast = useGameStore((s) => s.showToast);
 
-  const [secondsLeft, setSecondsLeft] = useState(30);
+  const [secondsLeft, setSecondsLeft] = useState(15);
 
   // Local countdown computed from server deadline (no per-second polling!)
   useEffect(() => {
@@ -128,7 +126,15 @@ export function GameTable() {
   }, [game?.turnDeadline, game?.status]);
 
   const myPlayerId = session?.playerId;
-  const isMyTurn = Boolean(game && game.status === 'playing' && game.currentTurnPlayerId === myPlayerId);
+  const isMyTurn = Boolean(
+    game &&
+    !game.discardingThrees &&
+    game.status === 'playing' &&
+    game.currentTurnPlayerId === myPlayerId,
+  );
+  useEffect(() => {
+    if (!isMyTurn) clearSelection();
+  }, [isMyTurn, clearSelection]);
   const isConnected = connectionState === 'connected';
 
   // Arrange opponents around oval table relative to local player
@@ -136,7 +142,8 @@ export function GameTable() {
     if (!game || !myPlayerId) return [];
     const ordered = [...game.players].sort((a, b) => a.seatIndex - b.seatIndex);
     const myIdx = ordered.findIndex((p) => p.id === myPlayerId);
-    const rotated = myIdx >= 0 ? [...ordered.slice(myIdx + 1), ...ordered.slice(0, myIdx)] : ordered;
+    const rotated =
+      myIdx >= 0 ? [...ordered.slice(myIdx + 1), ...ordered.slice(0, myIdx)] : ordered;
 
     if (rotated.length === 1) {
       return [{ player: rotated[0], position: 'top' as const }];
@@ -160,7 +167,8 @@ export function GameTable() {
   );
 
   const selectionEval = useMemo(() => {
-    if (selectedCards.length === 0) return { valid: false, label: 'No cards selected', reason: null };
+    if (selectedCards.length === 0)
+      return { valid: false, label: 'No cards selected', reason: null };
     const combo = evaluateCombination(selectedCards);
     if (!combo) {
       return { valid: false, label: 'Invalid combination', reason: 'Not a valid combination' };
@@ -178,6 +186,21 @@ export function GameTable() {
 
   const mePublic = game.players.find((p) => p.id === myPlayerId);
   const currentTurnPlayer = game.players.find((p) => p.id === game.currentTurnPlayerId);
+
+  const discarding = game.discardingThrees;
+  const threes = hand.filter((c) => c.rank === '3');
+  const opener = game.players.find((p) => p.id === game.openingPlayerId);
+  const discard = () => {
+    if (!isConnected || isPendingAction || !threes.length) return;
+    setPendingAction(true);
+    getSocket()
+      .timeout(5000)
+      .emit('game:discardThrees', game.gameId, (error, res) => {
+        setPendingAction(false);
+        if (error || !res) showToast('Koneksi terputus. Coba lagi.', 'error');
+        else if (!res.ok) showToast(res.error.message, 'error');
+      });
+  };
 
   const canPlay =
     isMyTurn && isConnected && !isPendingAction && selectionEval.valid && selectedCards.length > 0;
@@ -241,43 +264,49 @@ export function GameTable() {
     setSelectedCardIds(hint.map((c) => c.id));
   };
 
-  const statusHeadline = game.isNewTrick
-    ? 'New Trick'
-    : game.activeCombination?.type === 'boom'
-      ? 'Boom Active!'
-      : 'Active Play';
+  const statusHeadline = discarding
+    ? 'Buang semua 3'
+    : isMyTurn
+      ? 'GILIRANMU'
+      : 'Giliran ' + (currentTurnPlayer?.nickname ?? '…');
 
   return (
     <div className="flex flex-col flex-1 min-w-0">
-      {/* Subtle sub-line matching Figma screenshot */}
-      <div className="flex items-center justify-between text-xs text-[#9CA3AF] mb-2 px-1">
-        <span>
-          Round {game.roundNumber} · 3♠ opens
-          {game.unusedCardCount > 0 ? ` · ${game.unusedCardCount} card unused` : ''}
-        </span>
-        {game.lastActionNote && (
-          <span className="truncate max-w-[55%] text-right hidden sm:inline">
-            {game.lastActionNote}
-          </span>
-        )}
+      <div className="flex items-center gap-2 flex-wrap justify-between mb-2">
+        <div className="text-sm text-amber-200 font-semibold">
+          3♠ · {opener?.nickname} {opener?.id === myPlayerId && '(Kamu)'} · Pembuka ronde{' '}
+          {game.roundNumber}
+        </div>
+        <TableSignals game={game} myTurn={isMyTurn} />
       </div>
-
-      {/* Main Dark Table Card */}
       <div className="flex flex-col flex-1 rounded-[12px] bg-[#1B1E21] border border-[#2C3135] p-3.5 sm:p-5">
         {/* Card Header: Trick + Title left, Timer pill right */}
-        <div className="flex items-start justify-between gap-3 mb-2">
+        <div
+          className={cn(
+            'flex items-center justify-between gap-3 mb-2 rounded-xl border px-3 py-2',
+            isMyTurn ? 'bg-[#483414] border-amber-300' : 'border-[#34483e] bg-[#1d3229]',
+          )}
+        >
           <div>
             <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-[#D6B46C]">
-              Trick {game.trickNumber}
+              {discarding
+                ? game.removedRank3Count + '/4 kartu dibuang'
+                : 'Putaran ' + game.trickNumber}
             </p>
-            <h1 className="text-xl sm:text-2xl font-semibold text-[#F4F4EF] leading-tight">
+            <h1
+              role="status"
+              className={cn(
+                'text-lg sm:text-2xl font-bold leading-tight break-all',
+                isMyTurn ? 'text-amber-200' : 'text-white',
+              )}
+            >
               {statusHeadline}
             </h1>
           </div>
           <div
             className={cn(
               'flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 border text-sm font-semibold tabular-nums',
-              secondsLeft <= 8
+              secondsLeft <= 5
                 ? 'bg-[#3A2224] border-[#66363A] text-[#F08C8C]'
                 : 'bg-[#23272A] border-[#353B3E] text-[#F4F4EF]',
             )}
@@ -288,9 +317,18 @@ export function GameTable() {
           </div>
         </div>
 
+        <div className="h-1.5 rounded-full bg-black/30 overflow-hidden">
+          <div
+            className={cn(
+              'h-full transition-all duration-300',
+              secondsLeft <= 5 ? 'bg-red-400' : isMyTurn ? 'bg-amber-300' : 'bg-emerald-400',
+            )}
+            style={{ width: Math.min(100, (secondsLeft * 100) / game.turnDurationSeconds) + '%' }}
+          />
+        </div>
         {/* Oval Forest Green Table */}
         <div className="relative flex-1 min-h-[270px] sm:min-h-[320px] flex items-center justify-center my-2">
-          <div className="relative w-full max-w-[780px] h-[240px] sm:h-[290px] rounded-[999px] bg-[#194C38] border-[5px] sm:border-[7px] border-[#34473D] flex items-center justify-center">
+          <div className="relative w-full max-w-[780px] h-[340px] sm:h-[355px] rounded-[999px] bg-[#194C38] border-[5px] sm:border-[7px] border-[#34473D] flex items-center justify-center">
             {/* Subtle inner table ring */}
             <div className="absolute inset-2.5 sm:inset-3 rounded-[999px] border border-[#2B664D] pointer-events-none" />
 
@@ -300,11 +338,13 @@ export function GameTable() {
             ))}
 
             {/* Center: Active Played Combination (replaces Hold'em community cards) */}
-            <div className="flex flex-col items-center justify-center z-10 px-4 text-center">
+            <div className="flex flex-col items-center justify-center z-10 px-4 text-center sm:translate-y-8">
               <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.16em] text-[#B7D6C5] font-medium mb-2">
                 {game.activeCombination
                   ? game.activeCombination.label
-                  : 'Table Clear'}
+                  : discarding
+                    ? 'Tanpa giliran'
+                    : 'Meja kosong'}
               </p>
 
               <AnimatePresence mode="popLayout">
@@ -335,7 +375,13 @@ export function GameTable() {
                     className="flex items-center gap-2"
                   >
                     <div className="h-[68px] sm:h-[78px] px-5 rounded-[9px] border border-dashed border-[#4D7E68] bg-[#164030]/60 flex items-center justify-center text-xs text-[#A3C7B5]">
-                      {isMyTurn ? 'Play any valid combination' : `Waiting for ${currentTurnPlayer?.nickname ?? 'leader'}`}
+                      {discarding
+                        ? threes.length
+                          ? 'Buang 3 sekarang, tanpa perlu dilawan'
+                          : 'Menunggu kartu 3 lainnya'
+                        : isMyTurn
+                          ? 'Bebas pilih kombinasi'
+                          : 'Menunggu ' + currentTurnPlayer?.nickname}
                     </div>
                   </motion.div>
                 )}
@@ -372,7 +418,9 @@ export function GameTable() {
               )}
             </div>
             <div className="text-xs">
-              {selectedCards.length === 0 ? (
+              {discarding ? (
+                <span className="text-amber-200">{threes.length} kartu 3 di tanganmu</span>
+              ) : selectedCards.length === 0 ? (
                 <span className="text-[#9CA3AF]">Tap cards to select</span>
               ) : selectionEval.valid ? (
                 <span className="text-[#7DD3A2] font-medium">{selectionEval.label}</span>
@@ -393,9 +441,13 @@ export function GameTable() {
                   card={card}
                   size="md"
                   interactive
-                  selected={selectedCardIds.includes(card.id)}
+                  selected={discarding ? card.rank === '3' : selectedCardIds.includes(card.id)}
+                  disabled={discarding}
                   onClick={() => {
-                    if (selectedCardIds.length >= MAX_PLAY_CARDS && !selectedCardIds.includes(card.id)) {
+                    if (
+                      selectedCardIds.length >= MAX_PLAY_CARDS &&
+                      !selectedCardIds.includes(card.id)
+                    ) {
                       showToast('Maksimal 5 kartu. Batalkan satu pilihan dulu.', 'info');
                       return;
                     }
@@ -404,7 +456,9 @@ export function GameTable() {
                 />
               ))}
               {hand.length === 0 && (
-                <p className="text-sm text-[#7DD3A2] py-6">Finished #{mePublic?.finishPlace} · Watching the remaining players</p>
+                <p className="text-sm text-[#7DD3A2] py-6">
+                  Finished #{mePublic?.finishPlace} · Watching the remaining players
+                </p>
               )}
             </div>
           </div>
@@ -412,60 +466,75 @@ export function GameTable() {
 
         {/* Bottom Action Bar matching Figma */}
         <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2.5 pt-3 mt-1 border-t border-[#262B2F] bg-[#1B1E21]">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={cn(
-                'text-sm font-medium',
-                isMyTurn ? 'text-[#F4F4EF]' : 'text-[#9CA3AF]',
-              )}
+          {discarding ? (
+            <Button
+              className="w-full"
+              variant="primary"
+              disabled={!threes.length || isPendingAction || !isConnected}
+              onClick={discard}
             >
-              {isMyTurn
-                ? game.isNewTrick
-                  ? 'Your turn to lead'
-                  : 'Your turn'
-                : `Waiting for ${currentTurnPlayer?.nickname ?? '...'}`}
-            </span>
-          </div>
+              {threes.length
+                ? 'Buang semua 3 (' + threes.length + ')'
+                : 'Menunggu semua kartu 3 dibuang…'}
+            </Button>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={cn(
+                    'text-sm font-medium',
+                    isMyTurn ? 'text-[#F4F4EF]' : 'text-[#9CA3AF]',
+                  )}
+                >
+                  {isMyTurn
+                    ? game.isNewTrick
+                      ? 'Giliranmu · Buka meja'
+                      : 'Giliranmu'
+                    : `Waiting for ${currentTurnPlayer?.nickname ?? '...'}`}
+                </span>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleHint}
-              disabled={!isMyTurn}
-              title="Highlight a legal play from your hand"
-            >
-              <Lightbulb className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Hint</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={toggleSortOrder}
-              title="Reverse sort order"
-            >
-              <ArrowUpDown className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sort</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearSelection}
-              disabled={selectedCardIds.length === 0}
-              title="Clear selected cards"
-            >
-              <Eraser className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Clear</span>
-            </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleHint}
+                  disabled={!isMyTurn}
+                  title="Highlight a legal play from your hand"
+                >
+                  <Lightbulb className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Hint</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={toggleSortOrder}
+                  title="Reverse sort order"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sort</span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearSelection}
+                  disabled={selectedCardIds.length === 0}
+                  title="Clear selected cards"
+                >
+                  <Eraser className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Clear</span>
+                </Button>
 
-            <Button variant="danger" onClick={handlePass} disabled={!canPass}>
-              Pass
-            </Button>
-            <Button variant="primary" onClick={handlePlay} disabled={!canPlay}>
-              {isPendingAction ? 'Playing...' : 'Play Cards'}
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </div>
+                <Button variant="danger" onClick={handlePass} disabled={!canPass}>
+                  Pass
+                </Button>
+                <Button variant="primary" onClick={handlePlay} disabled={!canPlay}>
+                  {isPendingAction ? 'Playing...' : 'Play Cards'}
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

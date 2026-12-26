@@ -10,7 +10,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { enableTableAudio } from '@/game/TableSignals';
+import { useEffect, useState } from 'react';
 import { RoomChat } from '@/chat/RoomChat';
 import { GameTable } from '@/game/GameTable';
 import { HowToPlayModal } from '@/game/HowToPlayModal';
@@ -24,6 +25,14 @@ import { HomeView } from './HomeView';
 
 export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
   useSocketConnection();
+  useEffect(()=>{
+    window.addEventListener('click', enableTableAudio);
+    window.addEventListener('keydown', enableTableAudio);
+    return ()=>{
+      window.removeEventListener('click',enableTableAudio);
+      window.removeEventListener('keydown',enableTableAudio);
+    };
+  },[]);
 
   const room = useGameStore((s) => s.room);
   const session = useGameStore((s) => s.session);

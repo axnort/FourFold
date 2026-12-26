@@ -8,7 +8,6 @@ import type {
   PrivateHandPayload,
 } from '../types/index.js';
 import { createStandardDeck, dealHands, shuffleDeck, type RandomIntFn } from './deck.js';
-import { sortCards } from './rules.js';
 import { TurnManager } from './turn-manager.js';
 import { validatePassMove, validatePlayMove } from './validator.js';
 
@@ -31,7 +30,7 @@ export interface EngineActionResult {
   ok: boolean;
   code?: string;
   message?: string;
-  actionType?: 'play' | 'pass' | 'trickReset' | 'finished';
+  actionType?: 'play' | 'pass' | 'trickReset' | 'finished' | 'discard';
   combination?: EvaluatedCombination;
   trickWinnerId?: string;
   trickWinnerNickname?: string;
@@ -66,6 +65,7 @@ export class CardGameEngine {
   private turnDeadline: number;
   private status: 'playing' | 'finished' = 'playing';
   private finished: GameFinishedSummary | null = null;
+  private pendingThrees: number;
   private removedRank3Count: number;
   private unusedCardCount: number;
   private processedActionIds = new Set<string>();
@@ -92,6 +92,7 @@ export class CardGameEngine {
     }));
 
     this.removedRank3Count = deal.removedRank3Count;
+    this.pendingThrees = this.players.flatMap((p) => p.hand).filter((c) => c.rank === '3').length;
     this.unusedCardCount = deal.unusedCards.length;
     this.currentTurnIndex = deal.originalStarterIndex;
     this.openingPlayerId = this.players[this.currentTurnIndex].id;
@@ -99,7 +100,7 @@ export class CardGameEngine {
       this.nowFn(),
       this.config.turnDurationSeconds,
     );
-    this.lastActionNote = `${this.players[this.currentTurnIndex].nickname} held 3♠ and opens the round.`;
+    this.lastActionNote = `${this.players[this.currentTurnIndex].nickname} memegang 3♠ dan akan membuka permainan.`;
   }
 
   getStateVersion(): number {
@@ -142,6 +143,7 @@ export class CardGameEngine {
     return {
       gameId: this.gameId,
       status: this.status,
+      discardingThrees: this.pendingThrees > 0,
       roundNumber: this.roundNumber,
       trickNumber: this.trickNumber,
       stateVersion: this.stateVersion,
@@ -155,7 +157,8 @@ export class CardGameEngine {
         cardCount: p.hand.length,
         isOnline: p.isOnline,
         hasPassed: p.hasPassed,
-        isCurrentTurn: this.status === 'playing' && p.id === currentPlayerId,
+        isCurrentTurn:
+          this.pendingThrees === 0 && this.status === 'playing' && p.id === currentPlayerId,
         isLastPlayed: p.id === this.lastSuccessfulPlayerId,
       })),
       currentTurnPlayerId: currentPlayerId,
@@ -174,12 +177,39 @@ export class CardGameEngine {
     };
   }
 
+  discardThrees(playerId?: string): EngineActionResult {
+    if (this.status !== 'playing' || !this.pendingThrees)
+      return { ok: false, message: 'Fase buang 3 sudah selesai.' };
+    let count = 0;
+    for (const p of this.players) {
+      if (playerId !== undefined && p.id !== playerId) continue;
+      const before = p.hand.length;
+      p.hand = p.hand.filter((c) => c.rank !== '3');
+      count += before - p.hand.length;
+    }
+    if (!count) return { ok: false, message: 'Tidak ada kartu 3 untuk dibuang.' };
+    this.pendingThrees -= count;
+    this.removedRank3Count += count;
+    this.stateVersion++;
+    if (!this.pendingThrees) {
+      this.turnDeadline = TurnManager.computeTurnDeadline(
+        this.nowFn(),
+        this.config.turnDurationSeconds,
+      );
+      this.lastActionNote =
+        this.players[this.currentTurnIndex].nickname + ' memegang 3♠. Bebas membuka permainan.';
+    }
+    return { ok: true, actionType: 'discard' };
+  }
+
   playCards(params: {
     playerId: string;
     cardIds: string[];
     expectedStateVersion?: number;
     actionId?: string;
   }): EngineActionResult {
+    if (this.pendingThrees)
+      return { ok: false, code: 'DISCARD_FIRST', message: 'Buang semua kartu 3 terlebih dahulu.' };
     if (params.actionId && this.processedActionIds.has(params.actionId)) {
       return { ok: false, code: 'DUPLICATE_ACTION', message: 'Duplicate action ignored.' };
     }
@@ -276,6 +306,8 @@ export class CardGameEngine {
     expectedStateVersion?: number;
     actionId?: string;
   }): EngineActionResult {
+    if (this.pendingThrees)
+      return { ok: false, code: 'DISCARD_FIRST', message: 'Buang semua kartu 3 terlebih dahulu.' };
     if (params.actionId && this.processedActionIds.has(params.actionId)) {
       return { ok: false, code: 'DUPLICATE_ACTION', message: 'Duplicate action ignored.' };
     }
@@ -360,17 +392,17 @@ export class CardGameEngine {
     if (this.status === 'finished') {
       return { ok: false, code: 'GAME_FINISHED', message: 'Game already finished.' };
     }
+    if (this.pendingThrees) return this.discardThrees();
     const current = this.players[this.currentTurnIndex];
     if (this.activeCombination === null) {
-      // Auto-play lowest single if opening
-      const sorted = sortCards(current.hand, this.config);
-      if (sorted.length === 0) {
-        return { ok: false, code: 'EMPTY_HAND', message: 'No cards left to auto-play.' };
-      }
-      return this.playCards({
-        playerId: current.id,
-        cardIds: [sorted[0].id],
-      });
+      this.currentTurnIndex = this.nextActive(this.currentTurnIndex);
+      this.turnDeadline = TurnManager.computeTurnDeadline(
+        this.nowFn(),
+        this.config.turnDurationSeconds,
+      );
+      this.stateVersion++;
+      this.lastActionNote = current.nickname + ' kehabisan waktu. Giliran dilewati.';
+      return { ok: true, actionType: 'pass' };
     }
     return this.passTurn({
       playerId: current.id,

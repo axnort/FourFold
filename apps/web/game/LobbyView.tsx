@@ -181,7 +181,7 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
 
       {/* Rules summary note */}
       <p className="text-xs text-[#9CA3AF] mt-5">
-        Standard 52-card deck · 3♠ holder opens · 2–4 players · 30s turn timer
+        Buang semua 3 bersama · Pemegang 3♠ mulai · 2–4 pemain · 15 detik per giliran
       </p>
 
       {/* Bottom controls */}

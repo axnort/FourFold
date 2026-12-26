@@ -48,6 +48,8 @@ export const SUIT_LOCAL_LABELS: Record<Suit, string> = {
   S: 'Love Hitam',
 };
 
+export const TABLE_EMOTES = ['🤣 Wkwkwk', '😏 Yakin?', '🥱 Kelamaan', '🤭 Kok pass?', '😜 Kena deh!', '🔥 Mantap!'] as const;
+
 export const MAX_PLAY_CARDS = 5;
 
 export const COMBINATION_TYPES = [
@@ -100,7 +102,7 @@ export const DEFAULT_GAME_RULES: GameRulesConfig = {
   fullHouseCompareSuits: true,
   minPlayers: 2,
   maxPlayers: 4,
-  turnDurationSeconds: 30,
+  turnDurationSeconds: 15,
   passEliminatesFromTrick: false,
   reconnectGraceSeconds: 60,
 };

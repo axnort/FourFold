@@ -62,7 +62,7 @@ const examples = [
     'Flush',
     'Lima kartu dengan lambang yang sama, berurutan atau tidak. Bandingkan angka dari yang tertinggi sampai ada yang berbeda. Jika semua angka sama, lambang lebih tinggi menang.',
     [
-      ['3', 'H'],
+      ['4', 'H'],
       ['6', 'H'],
       ['9', 'H'],
       ['J', 'H'],
@@ -124,13 +124,20 @@ export function HowToPlayModal() {
                   dibagikan.
                 </p>
                 <p>
-                  Pemegang <strong>3♠</strong> mendapat giliran pertama. Kamu boleh membuka dengan
-                  kombinasi apa saja yang sah, tanpa harus memainkan 3♠ dulu.
+                  <strong>Buang semua 3 bersama.</strong> Begitu kartu dibagi, tekan{' '}
+                  <strong>Buang semua 3</strong> tanpa menunggu giliran. Dua atau tiga kartu 3
+                  dibuang sekaligus. Kartu ini tidak perlu dilawan. Kalau kamu tidak punya 3, cukup
+                  tunggu. Setelah 15 detik, sistem membuang sisa kartu 3.
+                </p>
+                <p>
+                  Nama pemegang <strong>3♠ (sekop atau love hitam)</strong> muncul di atas meja.
+                  Setelah keempat kartu 3 dibuang, pemain itu bebas membuka dengan kombinasi apa pun
+                  yang sah.
                 </p>
               </section>
               <section className="rounded-xl bg-[#151719] p-4 space-y-2">
                 <h3 className="font-semibold text-[#7DD3A2]">Urutan dari lemah ke kuat</h3>
-                <p className="font-mono">3 4 5 6 7 8 9 10 J Q K A 2</p>
+                <p className="font-mono">4 5 6 7 8 9 10 J Q K A 2</p>
                 <p>
                   <span className="text-red-300">♦ Wajik</span> &lt; ♣ Keriting &lt;{' '}
                   <span className="text-red-300">♥ Hati</span> &lt; ♠ Sekop
@@ -187,8 +194,17 @@ export function HowToPlayModal() {
                     berikutnya yang masih punya kartu.
                   </li>
                   <li>
-                    Kamu punya 30 detik per giliran. Saat waktu habis, sistem memainkan kartu
-                    terendah jika kamu membuka meja, atau melewati giliran jika kamu sedang melawan.
+                    Setiap giliran berlangsung <strong>15 detik</strong>. Saat waktunya habis,
+                    giliran otomatis dilewati tanpa mengeluarkan kartu, termasuk saat meja kosong.
+                  </li>
+                  <li>
+                    Saat muncul <strong>GILIRANMU</strong>, terdengar dua nada. Tekan ikon pengeras
+                    suara untuk mematikan atau menyalakannya. Nama pemain yang sedang mendapat
+                    giliran ditandai warna emas.
+                  </li>
+                  <li>
+                    Sentuh emoji untuk mengirim ledekan singkat ke meja. Semua pemain dan penonton
+                    bisa melihatnya.
                   </li>
                 </ul>
               </section>
