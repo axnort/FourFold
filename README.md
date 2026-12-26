@@ -44,8 +44,9 @@ card-room/
   2. **Double** — 2 of the same rank; compare rank, then highest suit.
   3. **Triple** — 3 of the same rank; compare rank, then highest suit.
   4. **Full House** — 3 + 2 of different ranks; compare triple rank, pair rank, then triple suit & pair suit.
-  5. **Straight (Urutan)** — 5+ consecutive distinct ranks (excludes `2` by default, no wraparound, equal length only). Compare highest rank, then suit of highest card.
-  6. **Boom (Bomb)** — 4 of the same rank. Can open a trick or beat a lower Boom. Only another 2 of a higher suit can beat a single 2.
+  5. **Straight (Urutan)** — Exactly 5 consecutive distinct ranks (excludes `2` by default, no wraparound, equal length only). Compare highest rank, then suit of highest card.
+  6. **Flush** — Exactly five cards of one suit, including suited sequences. Compare ranks from highest to lowest, then suit. No play may exceed five cards.
+  7. **Boom (Bomb)** — 4 of the same rank. Can open a trick or beat a lower Boom. Only another 2 of a higher suit can beat a single 2.
 - **Turns & Timers:** Clockwise play, 30s server-controlled deadline (auto-pass when responding; auto-play lowest single when leading). Passing does not permanently eliminate a player from a trick. When all others pass consecutively, the table clears and the last successful player leads.
 - **Win Condition:** Players place in the order they empty their hands. The last player with cards loses. Spectators can watch public play using the room code.
 

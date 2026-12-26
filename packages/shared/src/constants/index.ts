@@ -48,12 +48,15 @@ export const SUIT_LOCAL_LABELS: Record<Suit, string> = {
   S: 'Love Hitam',
 };
 
+export const MAX_PLAY_CARDS = 5;
+
 export const COMBINATION_TYPES = [
   'single',
   'double',
   'triple',
   'fullHouse',
   'straight',
+  'flush',
   'boom',
 ] as const;
 export type CombinationType = (typeof COMBINATION_TYPES)[number];
@@ -64,6 +67,7 @@ export const COMBINATION_LABELS: Record<CombinationType, string> = {
   triple: 'Triple',
   fullHouse: 'Full House',
   straight: 'Straight',
+  flush: 'Flush',
   boom: 'Boom',
 };
 

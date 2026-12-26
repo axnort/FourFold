@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   CHAT_MAX_LENGTH,
+  MAX_PLAY_CARDS,
   NICKNAME_MAX_LENGTH,
   NICKNAME_MIN_LENGTH,
   ROOM_CODE_LENGTH,
@@ -57,7 +58,7 @@ export const roomStartSchema = z.object({
 export const gamePlaySchema = z.object({
   roomCode: roomCodeSchema,
   sessionToken: sessionTokenSchema,
-  cardIds: z.array(cardIdSchema).min(1).max(13),
+  cardIds: z.array(cardIdSchema).min(1).max(MAX_PLAY_CARDS),
   expectedStateVersion: z.number().int().nonnegative(),
   actionId: actionIdSchema,
 });

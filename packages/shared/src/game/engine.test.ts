@@ -8,6 +8,7 @@ import {
   dealHands,
   evaluateCombination,
   findHintMove,
+  gamePlaySchema,
   shuffleDeck,
   type Card,
   type Rank,
@@ -149,6 +150,52 @@ describe('Combinations & Comparisons', () => {
     expect(canBeatCombination(fhQ_A, fhK_4).canBeat).toBe(false);
   });
 
+  it('classifies five matching suits and compares ranks before suits', () => {
+    const flush = (suit: Suit, middle: Rank = '8') =>
+      evaluateCombination([
+        c('3', suit),
+        c('6', suit),
+        c(middle, suit),
+        c('K', suit),
+        c('2', suit),
+      ])!;
+    const hearts = flush('H');
+    expect(hearts.type).toBe('flush');
+    expect(canBeatCombination(flush('S'), hearts).canBeat).toBe(true);
+    expect(canBeatCombination(flush('D', '9'), hearts).canBeat).toBe(true);
+    expect(canBeatCombination(flush('S', '7'), hearts).canBeat).toBe(false);
+    expect(evaluateCombination(hearts.cards.slice(1))).toBeNull();
+    expect(evaluateCombination([...hearts.cards, c('J', 'H')])).toBeNull();
+    expect(findHintMove([...flush('S').cards, c('4', 'S')], hearts)).toEqual(flush('S').cards);
+    expect(findHintMove(flush('C').cards, hearts)).toBeNull();
+  });
+
+  it('distinguishes suited runs from straights and hints a mixed alternative', () => {
+    const suited = [c('4', 'D'), c('5', 'D'), c('6', 'D'), c('7', 'D'), c('8', 'D')];
+    const flush = evaluateCombination(suited)!;
+    const straight = evaluateCombination([c('3', 'C'), ...suited.slice(0, 4)])!;
+    expect(flush.type).toBe('flush');
+    expect(canBeatCombination(flush, straight).canBeat).toBe(false);
+    expect(canBeatCombination(straight, flush).canBeat).toBe(false);
+    expect(evaluateCombination(findHintMove([...suited, c('5', 'H')], straight)!)?.type).toBe(
+      'straight',
+    );
+  });
+
+  it('rejects a sixth card in network requests', () => {
+    const move = {
+      roomCode: 'ABC123',
+      sessionToken: 'abcdefgh12345678',
+      expectedStateVersion: 1,
+      actionId: 'test-123',
+      cardIds: ['3D', '4D', '5D', '6D', '7D'],
+    };
+    expect(gamePlaySchema.safeParse(move).success).toBe(true);
+    expect(gamePlaySchema.safeParse({ ...move, cardIds: [...move.cardIds, '8D'] }).success).toBe(
+      false,
+    );
+  });
+
   it('validates and compares Straight (Urutan): no 2, no wrap, equal length only', () => {
     const s4_8 = evaluateCombination([
       c('4', 'D'),
@@ -175,7 +222,7 @@ describe('Combinations & Comparisons', () => {
 
     expect(s4_8.type).toBe('straight');
     expect(canBeatCombination(s5_9, s4_8).canBeat).toBe(true);
-    expect(canBeatCombination(s4_9, s4_8).canBeat).toBe(false);
+    expect(s4_9).toBeNull();
     // Reject straight containing rank 2
     expect(
       evaluateCombination([c('10', 'D'), c('J', 'C'), c('Q', 'H'), c('K', 'S'), c('2', 'D')]),

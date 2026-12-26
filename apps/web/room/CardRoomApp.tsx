@@ -230,7 +230,7 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
               <button
                 type="button"
                 onClick={() => setHowToPlayOpen(true)}
-                aria-label="How to play"
+                aria-label="Cara Bermain"
                 className="w-7 h-7 rounded-full border border-[#353B3E] hover:border-[#4F966B] flex items-center justify-center text-[#9CA3AF] hover:text-[#F4F4EF] cursor-pointer"
               >
                 <HelpCircle className="w-3.5 h-3.5" />

@@ -62,7 +62,18 @@ function findStraights(hand: Card[], length: number, config: GameRulesConfig): C
     }
     const topCandidates = sortCards(byRankVal.get(uniqueVals[i + length - 1])!, config);
     for (const top of topCandidates) {
-      results.push([...comboBase, top]);
+      const base = [...comboBase];
+      // Keep a mixed-suit straight available when the lowest choices form a flush.
+      if (base.every((c) => c.suit === top.suit)) {
+        for (let j = 0; j < base.length; j++) {
+          const alt = byRankVal.get(uniqueVals[i + j])!.find((c) => c.suit !== top.suit);
+          if (alt) {
+            base[j] = alt;
+            break;
+          }
+        }
+      }
+      results.push([...base, top]);
     }
   }
 
@@ -153,6 +164,23 @@ export function findHintMove(
       }
     }
     return null;
+  }
+
+  if (activeCombination.type === 'flush') {
+    let best: EvaluatedCombination | null = null;
+    for (const suit of config.suitOrder) {
+      const suited = sorted.filter((c) => c.suit === suit);
+      for (const cards of getCombinationsOfSize(suited, 5)) {
+        const ev = evaluateCombination(cards, config);
+        if (
+          ev &&
+          canBeatCombination(ev, activeCombination, config).canBeat &&
+          (!best || canBeatCombination(best, ev, config).canBeat)
+        )
+          best = ev;
+      }
+    }
+    return best?.cards ?? null;
   }
 
   if (activeCombination.type === 'straight') {

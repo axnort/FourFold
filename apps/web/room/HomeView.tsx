@@ -195,7 +195,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
             className="flex items-center gap-1.5 text-sm text-[#B8BEC6] hover:text-[#F4F4EF] transition-colors cursor-pointer"
           >
             <HelpCircle className="w-4 h-4" />
-            <span>How to play</span>
+            <span>Cara Bermain</span>
           </button>
         </div>
       </header>

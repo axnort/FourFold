@@ -1,5 +1,6 @@
 import {
   COMBINATION_LABELS,
+  MAX_PLAY_CARDS,
   DEFAULT_GAME_RULES,
   SUIT_SYMBOLS,
   type GameRulesConfig,
@@ -24,7 +25,7 @@ export function evaluateCombination(
   inputCards: Card[],
   config: GameRulesConfig = DEFAULT_GAME_RULES,
 ): EvaluatedCombination | null {
-  if (inputCards.length === 0) return null;
+  if (inputCards.length === 0 || inputCards.length > MAX_PLAY_CARDS) return null;
   if (hasDuplicateCards(inputCards)) return null;
 
   const cards = sortCards(inputCards, config);
@@ -85,8 +86,19 @@ export function evaluateCombination(
     return null;
   }
 
-  // 5+ cards: Full House (exact 5) or Straight (>= straightMinLength)
+  // Five matching suits take precedence over a straight.
   if (n === 5) {
+    const high = cards[4];
+    if (cards.every((card) => card.suit === high.suit)) {
+      return {
+        type: 'flush',
+        cards,
+        length: n,
+        primaryRank: getRankValue(high.rank, config),
+        primarySuit: getSuitValue(high.suit, config),
+        label: COMBINATION_LABELS.flush + ' · ' + high.rank + SUIT_SYMBOLS[high.suit],
+      };
+    }
     const groups = groupByRank(cards);
     if (groups.size === 2) {
       const entries = [...groups.values()];

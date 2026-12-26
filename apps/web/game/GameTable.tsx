@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  MAX_PLAY_CARDS,
   canBeatCombination,
   evaluateCombination,
   findHintMove,
@@ -393,7 +394,13 @@ export function GameTable() {
                   size="md"
                   interactive
                   selected={selectedCardIds.includes(card.id)}
-                  onClick={() => toggleSelectCard(card.id)}
+                  onClick={() => {
+                    if (selectedCardIds.length >= MAX_PLAY_CARDS && !selectedCardIds.includes(card.id)) {
+                      showToast('Maksimal 5 kartu. Batalkan satu pilihan dulu.', 'info');
+                      return;
+                    }
+                    toggleSelectCard(card.id);
+                  }}
                 />
               ))}
               {hand.length === 0 && (

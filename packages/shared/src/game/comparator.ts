@@ -1,6 +1,8 @@
 import { DEFAULT_GAME_RULES, type GameRulesConfig } from '../constants/index.js';
 import type { EvaluatedCombination } from '../types/index.js';
 
+import { getRankValue } from './rules.js';
+
 export interface BeatCheckResult {
   canBeat: boolean;
   reason?: string;
@@ -83,6 +85,20 @@ export function canBeatCombination(
         }
       }
       return { canBeat: false, reason: 'Full House must be stronger than the active one.' };
+    }
+
+    case 'flush': {
+      // Evaluated cards are sorted by rank, lowest first.
+      for (let i = challenger.cards.length - 1; i >= 0; i--) {
+        const diff =
+          getRankValue(challenger.cards[i].rank, config) -
+          getRankValue(active.cards[i].rank, config);
+        if (diff > 0) return { canBeat: true };
+        if (diff < 0) return { canBeat: false, reason: 'Your Flush must have higher cards.' };
+      }
+      return challenger.primarySuit > active.primarySuit
+        ? { canBeat: true }
+        : { canBeat: false, reason: 'Your Flush must have a higher suit.' };
     }
 
     case 'straight': {
