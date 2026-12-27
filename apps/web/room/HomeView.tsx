@@ -1,7 +1,7 @@
 'use client';
 
 import { WatchRoom } from './WatchRoom';
-import { ROOM_CODE_LENGTH, type PublicLobby, type LiveTable } from '@card-room/shared';
+import { ROOM_CODE_LENGTH, type PublicLobby } from '@card-room/shared';
 import { ArrowRight, DoorOpen, HelpCircle, Plus, ShieldCheck, User, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -90,8 +90,6 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
 
   const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
   const [selected, setSelected] = useState<PublicLobby>();
-  const [live, setLive] = useState<LiveTable[]>([]);
-  const [gameId, setGameId] = useState<string>();
   const [watchCode, setWatchCode] = useState<string>();
   const [watching, setWatching] = useState(false);
   const [mode, setMode] = useState<'create' | 'join'>(initialRoomCode ? 'join' : 'create');
@@ -113,9 +111,6 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
       if (document.hidden) return;
       const socket = getSocket();
       if (!socket.connected) return;
-      socket.timeout(4000).emit('room:listLive', (err, tables) => {
-        if (!err) setLive(tables);
-      });
       socket.timeout(4000).emit('room:listLobbies', (err, tables) => {
         if (!err) setLobbies(tables);
       });
@@ -130,10 +125,8 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
     return (
       <WatchRoom
         code={watchCode ?? roomCode}
-        gameId={gameId}
         onExit={() => {
           setWatchCode(undefined);
-          setGameId(undefined);
           setWatching(false);
         }}
       />
@@ -274,7 +267,6 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                     disabled={submitting}
                     onClick={() => {
                       setWatchCode(l.code);
-                      setGameId(undefined);
                       setWatching(true);
                     }}
                   >
@@ -342,40 +334,6 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
             )}
           </section>
         )}
-        <section className="w-full max-w-[440px] mt-5 rounded-xl border border-[#315340] bg-[#192820] p-4">
-          <h2 className="font-semibold text-emerald-200 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            Sedang bermain · {connectionState === 'connected' ? live.length : '…'}
-          </h2>
-          {connectionState !== 'connected' ? (
-            <p className="text-sm mt-1">Menghubungkan…</p>
-          ) : !live.length ? (
-            <p className="mt-1 text-sm text-stone-300">Belum ada pertandingan.</p>
-          ) : (
-            <div className="max-h-52 overflow-y-auto divide-y divide-white/10">
-              {live.map((table) => (
-                <div key={table.gameId} className="flex items-center gap-3 pt-3 pb-1">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm break-words">{table.names.join(' · ')}</p>
-                    <p className="text-xs text-stone-400 mt-1">
-                      {table.names.length} pemain · Ronde {table.round}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    disabled={submitting}
-                    onClick={() => {
-                      setGameId(table.gameId);
-                      setWatching(true);
-                    }}
-                  >
-                    Tonton
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
         {/* Form Card matching Figma */}
         <div className="w-full max-w-[440px] mt-7 rounded-[14px] bg-[#1C2023] border border-[#2F3539] p-5">
           {/* Segmented Toggle */}
