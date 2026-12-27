@@ -69,6 +69,7 @@ export interface ClientToServerEvents {
     payload: RoomStartInput,
     ack?: (response: AckResponse<{ started: true }>) => void,
   ) => void;
+  'game:handOrder': (gameId:string,descending:boolean)=>void;
   'game:discardThrees': (
     gameId: string,
     ack: (response: AckResponse<{ discarded: true }>) => void,

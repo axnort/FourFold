@@ -103,6 +103,18 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       if (!result.ok) return;
 
       const gameState = room.game.getPublicState();
+      if (result.combination && timedOutPlayer) {
+        io.to(room.code).emit('game:cardsPlayed', {
+          playerId: timedOutId,
+          nickname: timedOutPlayer.nickname,
+          combination: result.combination,
+          stateVersion: gameState.stateVersion,
+        });
+        broadcastSystemChat(
+          room.code,
+          timedOutPlayer.nickname + ' kehabisan waktu. Kartu paling kiri otomatis dimainkan.',
+        );
+      }
       if (result.actionType === 'pass' && timedOutPlayer) {
         io.to(room.code).emit('game:playerPassed', {
           playerId: timedOutPlayer.id,
@@ -403,6 +415,12 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       publishRoom(roomManager.toPublicState(room));
       scheduleNextTurnTimer(room);
       ack?.({ ok: true, data: { started: true } });
+    });
+
+    socket.on('game:handOrder', (gameId, descending) => {
+      const member = roomManager.getBySocket(socket.id);
+      if (!member || typeof descending !== 'boolean' || member.room.game?.gameId !== gameId) return;
+      member.room.game?.setHandOrder(member.player.id, descending);
     });
 
     socket.on('game:discardThrees', (gameId, ack) => {

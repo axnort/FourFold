@@ -207,8 +207,11 @@ export function HowToPlayModal() {
                     berikutnya yang masih punya kartu.
                   </li>
                   <li>
-                    Setiap giliran berlangsung <strong>20 detik</strong>. Saat waktunya habis,
-                    giliran otomatis dilewati tanpa mengeluarkan kartu, termasuk saat meja kosong.
+                    Setiap giliran berlangsung <strong>20 detik</strong>. Kalau semua lawan melewati
+                    giliran, kamu menang putaran dan bebas membuka meja lagi. Jika 20 detik habis
+                    saat kamu membuka kembali, kartu paling kiri otomatis dimainkan sesuai urutan di
+                    layar. Saat membuka ronde pertama atau merespons kartu lawan, waktu habis hanya
+                    melewati giliran.
                   </li>
                   <li>
                     Saat muncul <strong>Giliranmu</strong>, terdengar dua nada. Tekan ikon pengeras

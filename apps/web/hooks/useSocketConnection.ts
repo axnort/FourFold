@@ -29,6 +29,7 @@ export function useSocketConnection(): void {
               store().setRoom(res.data.room);
               store().setChatMessages(res.data.chatHistory);
               if (res.data.privateHand) {
+                socket.emit('game:handOrder',res.data.privateHand.gameId,store().sortDescending);
                 store().setHand(
                   res.data.privateHand.cards,
                   res.data.privateHand.originalThreeSpadesHolder,

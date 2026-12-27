@@ -331,6 +331,33 @@ describe('CardGameEngine Flow', () => {
     expect(engine.getCurrentTurnPlayerId()).toBe('p0');
   });
 
+  it.each([false, true])(
+    'plays the leftmost card only on a won lead (descending=%s)',
+    (descending) => {
+      const game = new CardGameEngine({
+        gameId: 'auto',
+        players: Array.from({ length: 4 }, (_, i) => ({
+          ...players[0],
+          id: String(i),
+          seatIndex: i,
+        })),
+      });
+      game.discardThrees();
+      const id = game.getCurrentTurnPlayerId();
+      const hand = () => game.getPrivateHand(id)!.cards;
+      game.setHandOrder(id, descending);
+      expect(game.playCards({ playerId: id, cardIds: [hand()[1].id] }).ok).toBe(true);
+      expect(game.handleTimeout().actionType).toBe('pass');
+      game.handleTimeout();
+      expect(game.handleTimeout().actionType).toBe('trickReset');
+      expect(game.getCurrentTurnPlayerId()).toBe(id);
+      const left = hand().at(descending ? -1 : 0)!;
+      expect(game.handleTimeout().combination?.cards).toEqual([left]);
+      expect(hand()).not.toContainEqual(left);
+      expect(game.getCurrentTurnPlayerId()).not.toBe(id);
+    },
+  );
+
   it('clears remaining threes then skips a timed-out lead without taking cards', () => {
     const deck = createStandardDeck();
     const idx3S = deck.findIndex((card) => card.id === '3S');

@@ -1,25 +1,17 @@
 'use client';
 
 import { CHAT_MAX_LENGTH } from '@card-room/shared';
-import { ChevronDown, ChevronUp, MessageCircle, Send, X } from 'lucide-react';
+import { MessageCircle, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getSocket } from '@/lib/socket';
 import { cn, formatTime } from '@/lib/utils';
 import { useGameStore } from '@/stores/useGameStore';
 
-export function RoomChat({
-  mobileDrawer = false,
-  onCloseMobile,
-}: {
-  mobileDrawer?: boolean;
-  onCloseMobile?: () => void;
-}) {
+export function RoomChat() {
   const room = useGameStore((s) => s.room);
   const session = useGameStore((s) => s.session);
   const chatMessages = useGameStore((s) => s.chatMessages);
   const typingPlayers = useGameStore((s) => s.typingPlayers);
-  const isChatOpen = useGameStore((s) => s.isChatOpen);
-  const setChatOpen = useGameStore((s) => s.setChatOpen);
   const showToast = useGameStore((s) => s.showToast);
 
   const [draft, setDraft] = useState('');
@@ -32,8 +24,15 @@ export function RoomChat({
   const typingNames = Object.values(typingPlayers);
 
   useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages.length, isChatOpen]);
+    const list = scrollEndRef.current?.parentElement;
+    if (!list) return;
+    const showLatest = () => { list.scrollTop = list.scrollHeight; };
+    showLatest();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(showLatest);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [chatMessages]);
 
   const stopTyping = () => {
     if (!isTypingRef.current || !session) return;
@@ -82,66 +81,21 @@ export function RoomChat({
     );
   };
 
-  if (!mobileDrawer && !isChatOpen) {
-    return (
-      <button
-        type="button"
-        onClick={() => setChatOpen(true)}
-        className="flex items-center justify-between w-full lg:w-[300px] h-12 px-4 rounded-[12px] bg-[#1E2225] border border-[#303638] text-sm text-[#F4F4EF] hover:border-[#454D51] transition-colors cursor-pointer"
-      >
-        <span className="flex items-center gap-2 font-medium">
-          <MessageCircle className="w-4 h-4 text-[#7DA891]" />
-          Room Chat
-          <span className="text-xs text-[#9CA3AF] font-normal">{onlineCount} online</span>
-        </span>
-        <ChevronDown className="w-4 h-4 text-[#9CA3AF]" />
-      </button>
-    );
-  }
-
   return (
-    <aside
-      className={cn(
-        'flex flex-col bg-[#1E2225] border border-[#303638] overflow-hidden',
-        mobileDrawer
-          ? 'h-[62vh] rounded-t-[16px] border-b-0'
-          : 'w-full lg:w-[320px] h-[540px] lg:h-full rounded-[12px] shrink-0',
-      )}
-    >
-      {/* Header matching Figma */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#2C3135]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <MessageCircle className="w-4 h-4 text-[#7DA891] shrink-0" />
-          <div className="leading-tight">
-            <h2 className="text-sm font-semibold text-[#F4F4EF]">Room Chat</h2>
-            <p className="text-xs text-[#9CA3AF]">{onlineCount} online</p>
-          </div>
-        </div>
-        {mobileDrawer ? (
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            aria-label="Close chat"
-            className="p-1.5 rounded-[8px] text-[#9CA3AF] hover:text-[#F4F4EF] hover:bg-[#2A2F33] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setChatOpen(false)}
-            aria-label="Collapse chat"
-            className="p-1.5 rounded-[8px] text-[#9CA3AF] hover:text-[#F4F4EF] hover:bg-[#2A2F33] cursor-pointer"
-          >
-            <ChevronUp className="w-4 h-4" />
-          </button>
-        )}
+    <aside className="ff-chat flex flex-col bg-[#1E2225] border border-[#303638] rounded-xl overflow-hidden">
+      <div className="hidden lg:flex items-center gap-2.5 px-4 py-3 border-b border-[#2C3135]">
+        <MessageCircle className="w-4 h-4 text-[#7DA891]" />
+        <h2 className="text-sm font-semibold">Chat room</h2>
+        <span className="text-xs text-[#9CA3AF]">{onlineCount} online</span>
       </div>
-
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+      <div
+        role="log"
+        aria-label="Pesan room"
+        className="ff-messages flex-1 overflow-y-auto px-4 py-3 space-y-3"
+      >
         {chatMessages.length === 0 && (
-          <p className="text-center text-xs text-[#6B7280] pt-6">No messages yet. Say hello!</p>
+          <p className="text-center text-xs text-[#6B7280] pt-6">Belum ada pesan. Sapa temanmu!</p>
         )}
         {chatMessages.map((msg) => {
           if (msg.type === 'system') {
@@ -154,7 +108,7 @@ export function RoomChat({
 
           const isMe = msg.senderId === session?.playerId;
           return (
-            <div key={msg.id} className="flex items-start gap-2.5">
+            <div key={msg.id} className="ff-user flex items-start gap-2.5">
               <div
                 className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold text-[#F4F4EF] shrink-0 mt-0.5"
                 style={{ backgroundColor: msg.senderColor || '#3E6B52' }}
@@ -169,7 +123,7 @@ export function RoomChat({
                       isMe ? 'text-[#7DD3A2]' : 'text-[#F4F4EF]',
                     )}
                   >
-                    {isMe ? 'You' : msg.senderName}
+                    {isMe ? 'Kamu' : msg.senderName}
                   </span>
                   <span className="text-[10px] text-[#6B7280] shrink-0">
                     {formatTime(msg.timestamp)}
@@ -186,7 +140,7 @@ export function RoomChat({
       {/* Typing indicator */}
       {typingNames.length > 0 && (
         <div className="px-4 py-1 text-[11px] text-[#9CA3AF] italic">
-          {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing...
+          {typingNames.join(', ')} sedang mengetik…
         </div>
       )}
 
@@ -199,10 +153,10 @@ export function RoomChat({
           type="text"
           value={draft}
           onChange={(e) => handleInputChange(e.target.value)}
-          placeholder="Write a message..."
+          placeholder="Tulis pesan…"
           maxLength={CHAT_MAX_LENGTH}
           aria-label="Chat message"
-          className="flex-1 h-10 rounded-[10px] bg-[#151719] border border-[#303638] px-3 text-sm text-[#F4F4EF] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F966B]"
+          className="min-w-0 flex-1 h-10 rounded-[10px] bg-[#151719] border border-[#303638] px-3 text-sm text-[#F4F4EF] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F966B]"
         />
         <button
           type="submit"

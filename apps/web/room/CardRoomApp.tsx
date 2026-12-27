@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Copy, HelpCircle, LogOut, MessageCircle, Wifi, WifiOff } from 'lucide-react';
+import { Check, Copy, HelpCircle, LogOut, Wifi, WifiOff } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { enableTableAudio } from '@/game/TableSignals';
 import { useEffect, useState } from 'react';
@@ -30,8 +30,6 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
   const session = useGameStore((s) => s.session);
   const connectionState = useGameStore((s) => s.connectionState);
   const latencyMs = useGameStore((s) => s.latencyMs);
-  const unreadChatCount = useGameStore((s) => s.unreadChatCount);
-  const resetUnreadChat = useGameStore((s) => s.resetUnreadChat);
   const toast = useGameStore((s) => s.toast);
   const reconnectingPlayerBanner = useGameStore((s) => s.reconnectingPlayerBanner);
   const resetRoomState = useGameStore((s) => s.resetRoomState);
@@ -39,7 +37,6 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
   const setHowToPlayOpen = useGameStore((s) => s.setHowToPlayOpen);
 
   const [copiedCode, setCopiedCode] = useState(false);
-  const [mobileChatOpen, setMobileChatOpen] = useState(false);
 
   const playing = Boolean(room?.game && room.status !== 'lobby');
   const handleLeaveRoom = () => {
@@ -140,24 +137,6 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
                 )}
               </button>
 
-              {/* Mobile chat toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileChatOpen(true);
-                  resetUnreadChat();
-                }}
-                aria-label="Open chat"
-                className="lg:hidden relative p-2 rounded-[8px] bg-[#1E2225] border border-[#303638] text-[#D6DAE0] cursor-pointer"
-              >
-                <MessageCircle className="w-4 h-4" />
-                {unreadChatCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#3E8059] text-[10px] font-bold flex items-center justify-center">
-                    {unreadChatCount}
-                  </span>
-                )}
-              </button>
-
               {playing && (
                 <button
                   type="button"
@@ -205,35 +184,10 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
               )}
             </div>
 
-            {/* Desktop right chat panel */}
-            <div className="hidden lg:flex lg:h-[calc(100vh-148px)] lg:sticky lg:top-4">
+            <div className="ff-chat-panel w-full lg:w-auto lg:sticky lg:top-4">
               <RoomChat />
             </div>
           </main>
-
-          {/* Mobile Chat Drawer */}
-          <AnimatePresence>
-            {mobileChatOpen && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-40 bg-black/60 flex items-end lg:hidden"
-                onClick={() => setMobileChatOpen(false)}
-              >
-                <motion.div
-                  initial={{ y: '100%' }}
-                  animate={{ y: 0 }}
-                  exit={{ y: '100%' }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-                  className="w-full"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <RoomChat mobileDrawer onCloseMobile={() => setMobileChatOpen(false)} />
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
 
           {/* Footer matching Figma */}
           {!playing && (

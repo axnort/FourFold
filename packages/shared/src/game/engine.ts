@@ -55,6 +55,12 @@ export class CardGameEngine {
 
   private finishOrder: InternalPlayer[] = [];
   private players: InternalPlayer[];
+  private descendingHands = new Set<string>();
+
+  setHandOrder(playerId: string, descending: boolean) {
+    if (descending) this.descendingHands.add(playerId);
+    else this.descendingHands.delete(playerId);
+  }
   private currentTurnIndex: number;
   private openingPlayerId: string;
   private activeCombination: EvaluatedCombination | null = null;
@@ -411,6 +417,12 @@ export class CardGameEngine {
     if (this.pendingThrees) return this.discardThrees();
     const current = this.players[this.currentTurnIndex];
     if (this.activeCombination === null) {
+      if (current.id === this.lastSuccessfulPlayerId) {
+        const leftmost = this.descendingHands.has(current.id)
+          ? current.hand.at(-1)!
+          : current.hand[0];
+        return this.playCards({ playerId: current.id, cardIds: [leftmost.id] });
+      }
       this.currentTurnIndex = this.nextActive(this.currentTurnIndex);
       this.turnDeadline = TurnManager.computeTurnDeadline(
         this.nowFn(),

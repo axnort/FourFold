@@ -27,6 +27,12 @@ export function GameTable() {
   const toggleSelectCard = useGameStore((s) => s.toggleSelectCard);
   const setSelectedCardIds = useGameStore((s) => s.setSelectedCardIds);
   const clearSelection = useGameStore((s) => s.clearSelection);
+  const descending = useGameStore((s) => s.sortDescending);
+  const gameId = game?.gameId;
+  useEffect(() => {
+    if (gameId && connectionState === 'connected')
+      getSocket().emit('game:handOrder', gameId, descending);
+  }, [gameId, descending, connectionState, session?.sessionToken]);
   const toggleSortOrder = useGameStore((s) => s.toggleSortOrder);
   const setPendingAction = useGameStore((s) => s.setPendingAction);
   const showToast = useGameStore((s) => s.showToast);
@@ -177,6 +183,7 @@ export function GameTable() {
     setSelectedCardIds(hint.map((c) => c.id));
   };
 
+  const autoLead = isMyTurn && game.isNewTrick && game.lastSuccessfulPlayerId === myPlayerId;
   const active = game.activeCombination;
   const canAct = isMyTurn && secondsLeft > 0;
   const selected = selectedCardIds.length;
@@ -304,7 +311,13 @@ export function GameTable() {
                 ♠ ♥ ♣ ♦
               </div>
               <p className="ff-lead">{isMyTurn ? 'Buka meja' : 'Meja kosong'}</p>
-              <small>{isMyTurn ? 'Mainkan kombinasi pilihanmu' : 'Menunggu kartu pertama'}</small>
+              <small>
+                {autoLead && hand.length
+                  ? 'Waktu habis → otomatis ' + hand[0].rank + SUIT_SYMBOLS[hand[0].suit]
+                  : isMyTurn
+                    ? 'Mainkan kombinasi pilihanmu'
+                    : 'Menunggu kartu pertama'}
+              </small>
             </>
           )}
         </div>
@@ -334,7 +347,7 @@ export function GameTable() {
           </button>
         </div>
         {hand.length ? (
-          <div className="ff-cards" data-many={hand.length > 16} data-packed={hand.length > 21}>
+          <div className="ff-cards" data-compact={hand.length > 12}>
             {hand.map((card) => {
               const chosen = discarding ? card.rank === '3' : selectedCardIds.includes(card.id);
               return (
