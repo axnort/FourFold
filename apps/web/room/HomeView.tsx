@@ -1,7 +1,12 @@
 'use client';
 
 import { WatchRoom } from './WatchRoom';
-import { ROOM_CODE_LENGTH, type StreakBoard, type PublicLobby } from '@card-room/shared';
+import {
+  ROOM_CODE_LENGTH,
+  type StreakBoard,
+  type LiveTable,
+  type PublicLobby,
+} from '@card-room/shared';
 import {
   ArrowRight,
   DoorOpen,
@@ -99,6 +104,8 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
 
   const [board, setBoard] = useState<StreakBoard>();
   const [online, setOnline] = useState<number>();
+  const [live, setLive] = useState<LiveTable[]>([]);
+  const [gameId, setGameId] = useState<string>();
   const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
   const [selected, setSelected] = useState<PublicLobby>();
   const [watchCode, setWatchCode] = useState<string>();
@@ -128,6 +135,9 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
       socket.timeout(4000).emit('presence:count', (err, count) => {
         setOnline(err ? undefined : count);
       });
+      socket.timeout(4000).emit('room:listLive', (err, games) => {
+        if (!err) setLive(games);
+      });
       socket.timeout(4000).emit('room:listLobbies', (err, tables) => {
         if (!err) setLobbies(tables);
       });
@@ -136,13 +146,25 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
     const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
   }, [watching, connectionState]);
+  const tables = [
+    ...lobbies,
+    ...live.map((game) => ({
+      gameId: game.gameId,
+      host: game.names[0],
+      count: game.names.length,
+      capacity: 4,
+      round: game.round,
+    })),
+  ];
   const selectedLobby = lobbies.find((l) => l.code === selected?.code);
   const available = selectedLobby && selectedLobby.count < selectedLobby.capacity;
   if (watching)
     return (
       <WatchRoom
+        gameId={gameId}
         code={watchCode ?? roomCode}
         onExit={() => {
+          setGameId(undefined);
           setWatchCode(undefined);
           setWatching(false);
         }}
@@ -266,20 +288,23 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
         {connectionState === 'connected' && (
           <section className="w-full max-w-[440px] mt-5 rounded-xl border border-[#315340] bg-[#192820] p-4">
             <h2 className="font-semibold text-emerald-200 flex items-center gap-2">
-              <Users size={17} /> Lobi · {lobbies.length}
+              <Users size={17} /> Lobi · {tables.length}
             </h2>
-            {!lobbies.length && (
+            {!tables.length && (
               <p className="mt-1 text-sm text-stone-300">
                 Belum ada lobi. Buat room agar pemain lain bisa bergabung.
               </p>
             )}
             <div className="max-h-72 overflow-y-auto divide-y divide-white/10">
-              {lobbies.map((l) => (
-                <div key={l.code} className="flex items-center gap-2 py-3">
+              {tables.map((l) => (
+                <div
+                  key={'gameId' in l ? l.gameId : l.code}
+                  className="flex items-center gap-2 py-3"
+                >
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-sm">{l.host}</p>
                     <p className="text-xs text-stone-300">
-                      {l.count}/{l.capacity} pemain
+                      {l.count}/{l.capacity} {'gameId' in l ? '· Ronde ' + l.round : 'pemain'}
                     </p>
                   </div>
                   <Button
@@ -287,7 +312,8 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                     className="px-3"
                     disabled={submitting}
                     onClick={() => {
-                      setWatchCode(l.code);
+                      if ('gameId' in l) setGameId(l.gameId);
+                      else setWatchCode(l.code);
                       setWatching(true);
                     }}
                   >
@@ -295,13 +321,13 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                   </Button>
                   <Button
                     className="px-3"
-                    disabled={submitting || l.count >= l.capacity}
+                    disabled={submitting || 'gameId' in l || l.count >= l.capacity}
                     onClick={() => {
                       setError(null);
-                      setSelected(l);
+                      if ('code' in l) setSelected(l);
                     }}
                   >
-                    {l.count >= l.capacity ? 'Penuh' : 'Main'}
+                    {'gameId' in l || l.count >= l.capacity ? 'Penuh' : 'Main'}
                   </Button>
                 </div>
               ))}
