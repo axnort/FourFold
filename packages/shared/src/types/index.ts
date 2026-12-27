@@ -53,7 +53,7 @@ export interface LastPlayInfo {
 }
 
 export interface GameFinishedSummary {
-  reason: 'winner' | 'playerDisconnected';
+  reason: 'winner' | 'boom' | 'playerDisconnected';
   winnerId: string | null;
   winnerNickname: string | null;
   winnerAvatarColor: string | null;
@@ -103,6 +103,12 @@ export interface ChatMessage {
   senderColor?: string;
   text: string;
   timestamp: number;
+}
+
+export interface LiveTable {
+  gameId: string;
+  names: string[];
+  round: number;
 }
 
 export interface RoomPublicState {

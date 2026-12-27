@@ -8,7 +8,12 @@ import {
   type RoomStatus,
 } from '@card-room/shared';
 import { nanoid } from 'nanoid';
-import { cryptoRandomInt, generateRoomCode, generateSessionToken, getInitials } from '../utils/security.js';
+import {
+  cryptoRandomInt,
+  generateRoomCode,
+  generateSessionToken,
+  getInitials,
+} from '../utils/security.js';
 
 export interface InternalRoomPlayer extends RoomPlayer {
   sessionToken: string;
@@ -59,6 +64,12 @@ export class RoomManager {
     };
   }
 
+  liveRooms() {
+    return [...this.rooms.values()].filter(
+      (r) => r.status === 'playing' && r.game?.getStatus() === 'playing',
+    );
+  }
+
   getRoomCount(): number {
     return this.rooms.size;
   }
@@ -83,7 +94,10 @@ export class RoomManager {
     return { room, player };
   }
 
-  createRoom(nickname: string, socketId: string): {
+  createRoom(
+    nickname: string,
+    socketId: string,
+  ): {
     room: InternalRoom;
     player: InternalRoomPlayer;
   } {
@@ -233,7 +247,10 @@ export class RoomManager {
     return found;
   }
 
-  removePlayer(roomCode: string, playerId: string): {
+  removePlayer(
+    roomCode: string,
+    playerId: string,
+  ): {
     roomDeleted: boolean;
     room: InternalRoom | null;
     removedPlayer: InternalRoomPlayer | null;
@@ -282,9 +299,7 @@ export class RoomManager {
   startGame(
     room: InternalRoom,
     requesterId: string,
-  ):
-    | { ok: true; game: CardGameEngine }
-    | { ok: false; code: string; message: string } {
+  ): { ok: true; game: CardGameEngine } | { ok: false; code: string; message: string } {
     if (room.hostId !== requesterId) {
       return { ok: false, code: 'NOT_HOST', message: 'Only the host can start the game.' };
     }

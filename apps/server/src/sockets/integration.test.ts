@@ -137,8 +137,12 @@ describe('Socket.IO Multiplayer Integration', () => {
     expect(allIds.length).toBe(52);
     expect(new Set(allIds).size).toBe(52);
     expect(allIds.filter((id) => id.startsWith('3'))).toHaveLength(4);
-    const watched = await c5.emitWithAck('room:watch', code);
+    const tables = await c5.emitWithAck('room:listLive');
+    expect(tables).toHaveLength(1);
+    expect(tables[0]).not.toHaveProperty('code');
+    const watched = await c5.emitWithAck('room:watch', { gameId: tables[0].gameId });
     if (!watched.ok) throw Error(watched.error.message);
+    expect(watched.data.code).toBe('');
     expect(watched.data.players).toHaveLength(4);
     expect(watched.data.game?.players.every((p) => p.cardCount === 13)).toBe(true);
     expect(JSON.stringify(watched.data)).not.toMatch(/sessionToken|privateHand|"hand":/);
@@ -216,7 +220,7 @@ describe('Socket.IO Multiplayer Integration', () => {
         });
       });
     });
-    expect(await update).toBe(code);
+    expect(await update).toBe('');
     expect(leaked).not.toContain('game:privateHand');
     expect(restored.ok).toBe(true);
     expect(restored.handCount).toBe(h2.cards.filter((c) => c.rank !== '3').length);

@@ -1,16 +1,8 @@
 'use client';
 
 import { WatchRoom } from './WatchRoom';
-import { ROOM_CODE_LENGTH } from '@card-room/shared';
-import {
-  ArrowRight,
-  DoorOpen,
-  HelpCircle,
-  Plus,
-  ShieldCheck,
-  User,
-  Users,
-} from 'lucide-react';
+import { ROOM_CODE_LENGTH, type LiveTable } from '@card-room/shared';
+import { ArrowRight, DoorOpen, HelpCircle, Plus, ShieldCheck, User, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -49,9 +41,15 @@ function HeroCardsIllustration() {
           strokeWidth="1"
           opacity="0.55"
         />
-        <text x="36" y="42" fill="#4D7A62" fontSize="14">+</text>
-        <text x="234" y="48" fill="#4D7A62" fontSize="14">+</text>
-        <text x="220" y="108" fill="#4D7A62" fontSize="12">+</text>
+        <text x="36" y="42" fill="#4D7A62" fontSize="14">
+          +
+        </text>
+        <text x="234" y="48" fill="#4D7A62" fontSize="14">
+          +
+        </text>
+        <text x="220" y="108" fill="#4D7A62" fontSize="12">
+          +
+        </text>
         <circle cx="52" cy="96" r="2.2" fill="#4ADE80" opacity="0.6" />
         <circle cx="246" cy="84" r="2" fill="#4ADE80" opacity="0.5" />
       </svg>
@@ -90,6 +88,8 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
   const setChatMessages = useGameStore((s) => s.setChatMessages);
   const setHowToPlayOpen = useGameStore((s) => s.setHowToPlayOpen);
 
+  const [live, setLive] = useState<LiveTable[]>([]);
+  const [gameId, setGameId] = useState<string>();
   const [watching, setWatching] = useState(false);
   const [mode, setMode] = useState<'create' | 'join'>(initialRoomCode ? 'join' : 'create');
   const [nickname, setNickname] = useState('');
@@ -104,7 +104,26 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
     }
   }, [initialRoomCode]);
 
-  if (watching) return <WatchRoom code={roomCode} onExit={() => setWatching(false)} />;
+  useEffect(() => {
+    if (watching || connectionState !== 'connected') return;
+    const refresh = () => {
+      if (!document.hidden) getSocket().volatile.emit('room:listLive', setLive);
+    };
+    refresh();
+    const timer = setInterval(refresh, 5000);
+    return () => clearInterval(timer);
+  }, [watching, connectionState]);
+  if (watching)
+    return (
+      <WatchRoom
+        code={roomCode}
+        gameId={gameId}
+        onExit={() => {
+          setGameId(undefined);
+          setWatching(false);
+        }}
+      />
+    );
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -143,21 +162,17 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
         setError(`Enter a valid ${ROOM_CODE_LENGTH}-character room code.`);
         return;
       }
-      socket.emit(
-        'room:join',
-        { roomCode: normalizedCode, nickname: trimmedName },
-        (res) => {
-          setSubmitting(false);
-          if (res?.ok) {
-            saveSession(res.data.session);
-            setSession(res.data.session);
-            setRoom(res.data.room);
-            setChatMessages(res.data.chatHistory);
-          } else {
-            setError(res?.error.message ?? 'Could not join room.');
-          }
-        },
-      );
+      socket.emit('room:join', { roomCode: normalizedCode, nickname: trimmedName }, (res) => {
+        setSubmitting(false);
+        if (res?.ok) {
+          saveSession(res.data.session);
+          setSession(res.data.session);
+          setRoom(res.data.room);
+          setChatMessages(res.data.chatHistory);
+        } else {
+          setError(res?.error.message ?? 'Could not join room.');
+        }
+      });
     }
   };
 
@@ -204,7 +219,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:py-12">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1B2B23] border border-[#2D4B3B] text-[11px] font-semibold tracking-[0.14em] text-[#7DD3A2] uppercase mb-4">
           <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" />
-          Private Multiplayer
+          Multiplayer · Tonton langsung
         </div>
 
         <HeroCardsIllustration />
@@ -213,9 +228,45 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
           Play Cards <span className="text-[#9AC5A8]">with Friends</span>
         </h1>
         <p className="text-[#9CA3AF] text-sm sm:text-base text-center mt-2.5 max-w-md">
-          Create a room, invite your friends, and start playing.
+          Kode diperlukan untuk bermain. Semua orang bisa menonton.
         </p>
 
+        <section className="w-full max-w-[440px] mt-5 rounded-xl border border-[#315340] bg-[#192820] p-4">
+          <h2 className="font-semibold text-emerald-200 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            Sedang bermain · {connectionState === 'connected' ? live.length : '…'}
+          </h2>
+          {connectionState !== 'connected' ? (
+            <p className="text-sm mt-1">Menghubungkan…</p>
+          ) : !live.length ? (
+            <p className="mt-1 text-sm text-stone-300">
+              Belum ada pertandingan. Buat room untuk mulai.
+            </p>
+          ) : (
+            <div className="max-h-52 overflow-y-auto divide-y divide-white/10">
+              {live.map((table) => (
+                <div key={table.gameId} className="flex items-center gap-3 pt-3 pb-1">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm break-words">{table.names.join(' · ')}</p>
+                    <p className="text-xs text-stone-400 mt-1">
+                      {table.names.length} pemain · Ronde {table.round}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={submitting}
+                    onClick={() => {
+                      setGameId(table.gameId);
+                      setWatching(true);
+                    }}
+                  >
+                    Tonton
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
         {/* Form Card matching Figma */}
         <div className="w-full max-w-[440px] mt-7 rounded-[14px] bg-[#1C2023] border border-[#2F3539] p-5">
           {/* Segmented Toggle */}
@@ -276,7 +327,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                   id="display-name-input"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  placeholder={mode === "join" ? "Optional for spectators" : "e.g. Alex"}
+                  placeholder={mode === 'join' ? 'Optional for spectators' : 'e.g. Alex'}
                   maxLength={18}
                   className="pl-10"
                   autoComplete="nickname"
@@ -297,7 +348,10 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                   value={roomCode}
                   onChange={(e) =>
                     setRoomCode(
-                      e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, ROOM_CODE_LENGTH),
+                      e.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, '')
+                        .slice(0, ROOM_CODE_LENGTH),
                     )
                   }
                   placeholder="ABC123"
@@ -332,9 +386,15 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
               <ArrowRight className="w-4 h-4" />
             </Button>
             {mode === 'join' && (
-              <Button type="button" variant="secondary" className="w-full"
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
                 disabled={submitting || roomCode.length !== ROOM_CODE_LENGTH}
-                onClick={() => setWatching(true)}>Watch as spectator</Button>
+                onClick={() => setWatching(true)}
+              >
+                Watch as spectator
+              </Button>
             )}
           </form>
         </div>

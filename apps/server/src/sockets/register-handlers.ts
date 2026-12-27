@@ -13,6 +13,7 @@ import {
   roomReadySchema,
   roomStartSchema,
   sessionResumeSchema,
+  type RoomPublicState,
   type AckError,
   type ClientToServerEvents,
   type ServerToClientEvents,
@@ -56,7 +57,22 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
   const emoteLimiter = new RateLimiter(1, 2500);
   const actionLimiter = new RateLimiter(20, 5_000);
 
+  function closeLive(code: string) {
+    const channel = 'live:' + code;
+    io.to(channel).emit('room:closed', { roomCode: '', reason: 'Pertandingan sudah berakhir.' });
+    io.in(channel).socketsLeave(channel);
+  }
+
+  function publishRoom(state: RoomPublicState) {
+    io.to(state.code)
+      .to('watch:' + state.code)
+      .emit('room:updated', state);
+    if (state.status === 'lobby') closeLive(state.code);
+    else io.to('live:' + state.code).emit('room:updated', { ...state, code: '' });
+  }
+
   function closeAudience(code: string) {
+    closeLive(code);
     const channel = 'watch:' + code;
     io.to(channel).emit('room:closed', { roomCode: code, reason: 'Room closed.' });
     io.in(channel).socketsLeave(channel);
@@ -121,9 +137,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
 
       sendPrivateHands(io, room);
       io.to(room.code).emit('game:state', gameState);
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', roomManager.toPublicState(room));
+      publishRoom(roomManager.toPublicState(room));
       if (room.game.getStatus() === 'playing') {
         io.to(room.code).emit('game:turnChanged', {
           currentTurnPlayerId: gameState.currentTurnPlayerId,
@@ -143,17 +157,35 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       if (typeof ack === 'function') ack(sentAt);
     });
 
+    let lastList = 0;
+    socket.on('room:listLive', (ack) => {
+      if (typeof ack !== 'function' || Date.now() - lastList < 1000) return;
+      lastList = Date.now();
+      ack(
+        roomManager.liveRooms().map((r) => ({
+          gameId: r.game!.gameId,
+          round: r.game!.roundNumber,
+          names: [...r.players.values()].map((p) => p.nickname),
+        })),
+      );
+    });
     let watching: string | undefined;
     socket.on('room:watch', (code, ack) => {
       if (typeof ack !== 'function') return;
       if (!joinLimiter.allow(clientIp)) return ack(errAck('RATE_LIMIT', 'Try again in a minute.'));
       const parsed = roomCodeSchema.safeParse(code);
-      const room = parsed.success ? roomManager.getRoom(parsed.data) : undefined;
+      const live = typeof code === 'object' && code !== null && typeof code.gameId === 'string';
+      const room = parsed.success
+        ? roomManager.getRoom(parsed.data)
+        : live
+          ? roomManager.liveRooms().find((r) => r.game?.gameId === code.gameId)
+          : undefined;
       if (!room) return ack(errAck('NOT_FOUND', 'Room not found.'));
       if (watching) socket.leave(watching);
-      watching = 'watch:' + room.code;
+      watching = (live ? 'live:' : 'watch:') + room.code;
       socket.join(watching);
-      ack({ ok: true, data: roomManager.toPublicState(room) });
+      const state = roomManager.toPublicState(room);
+      ack({ ok: true, data: live ? { ...state, code: '' } : state });
     });
 
     socket.on('room:create', (rawPayload, ack) => {
@@ -234,9 +266,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       };
 
       socket.emit('room:joined', response);
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', publicRoom);
+      publishRoom(publicRoom);
       io.to(room.code).emit('player:connected', {
         playerId: player.id,
         nickname: player.nickname,
@@ -284,9 +314,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       if (privateHand) {
         socket.emit('game:privateHand', privateHand);
       }
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', restored.room);
+      publishRoom(restored.room);
       io.to(room.code).emit('player:connected', {
         playerId: player.id,
         nickname: player.nickname,
@@ -343,9 +371,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       player.isReady = parsed.data.ready;
       room.stateVersion++;
       room.lastActivityAt = Date.now();
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', roomManager.toPublicState(room));
+      publishRoom(roomManager.toPublicState(room));
       ack?.({ ok: true, data: { ready: player.isReady } });
     });
 
@@ -377,9 +403,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       sendPrivateHands(io, room);
       io.to(room.code).emit('game:started', gameState);
       io.to(room.code).emit('game:state', gameState);
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', roomManager.toPublicState(room));
+      publishRoom(roomManager.toPublicState(room));
       scheduleNextTurnTimer(room);
       ack?.({ ok: true, data: { started: true } });
     });
@@ -396,6 +420,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         return;
       io.to(member.room.code)
         .to('watch:' + member.room.code)
+        .to('live:' + member.room.code)
         .emit('game:emote', { playerId: member.player.id, text: TABLE_EMOTES[index] });
     });
 
@@ -418,9 +443,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       const state = game.getPublicState();
       socket.emit('game:privateHand', game.getPrivateHand(player.id)!);
       io.to(room.code).emit('game:state', state);
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', roomManager.toPublicState(room));
+      publishRoom(roomManager.toPublicState(room));
       if (!state.discardingThrees) scheduleNextTurnTimer(room);
       ack({ ok: true, data: { discarded: true } });
     });
@@ -482,7 +505,9 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         io.to(room.code).emit('game:finished', result.finished);
         broadcastSystemChat(
           room.code,
-          `${result.finished.winnerNickname} finished first. ${result.finished.standings.at(-1)?.nickname} lost.`,
+          result.finished.reason === 'boom'
+            ? result.finished.winnerNickname + ' menang langsung dengan Boom melawan Poker!'
+            : `${result.finished.winnerNickname} finished first. ${result.finished.standings.at(-1)?.nickname} lost.`,
         );
       } else {
         io.to(room.code).emit('game:turnChanged', {
@@ -496,9 +521,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
 
       sendPrivateHands(io, room);
       io.to(room.code).emit('game:state', gameState);
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', roomManager.toPublicState(room));
+      publishRoom(roomManager.toPublicState(room));
       ack?.({ ok: true, data: { stateVersion: gameState.stateVersion } });
     });
 
@@ -573,9 +596,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         stateVersion: gameState.stateVersion,
       });
       io.to(room.code).emit('game:state', gameState);
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', roomManager.toPublicState(room));
+      publishRoom(roomManager.toPublicState(room));
       scheduleNextTurnTimer(room);
       ack?.({ ok: true, data: { stateVersion: gameState.stateVersion } });
     });
@@ -596,9 +617,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         return ack?.(errAck('NOT_FINISHED', 'Wait until the round ends.'));
       roomManager.resetToLobby(room);
       broadcastSystemChat(room.code, 'Returned to the lobby for a rematch.');
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', roomManager.toPublicState(room));
+      publishRoom(roomManager.toPublicState(room));
       ack?.({ ok: true, data: { reset: true } });
     });
 
@@ -637,9 +656,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
           );
           roomManager.resetToLobby(removal.room);
         }
-        io.to(removal.room.code)
-          .to('watch:' + removal.room.code)
-          .emit('room:updated', roomManager.toPublicState(removal.room));
+        publishRoom(roomManager.toPublicState(removal.room));
       }
 
       ack?.({ ok: true, data: { left: true } });
@@ -705,9 +722,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         nickname: player.nickname,
         graceSeconds: reconnectGraceSeconds,
       });
-      io.to(room.code)
-        .to('watch:' + room.code)
-        .emit('room:updated', roomManager.toPublicState(room));
+      publishRoom(roomManager.toPublicState(room));
 
       player.disconnectTimer = setTimeout(() => {
         player.disconnectTimer = null;
@@ -736,9 +751,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
           );
           roomManager.resetToLobby(removal.room);
         }
-        io.to(removal.room.code)
-          .to('watch:' + removal.room.code)
-          .emit('room:updated', roomManager.toPublicState(removal.room));
+        publishRoom(roomManager.toPublicState(removal.room));
       }, reconnectGraceSeconds * 1000);
       if (typeof player.disconnectTimer.unref === 'function') {
         player.disconnectTimer.unref();

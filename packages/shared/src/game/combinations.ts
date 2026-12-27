@@ -21,6 +21,32 @@ function groupByRank(cards: Card[]): Map<string, Card[]> {
   return map;
 }
 
+export function pokerSize(active?: EvaluatedCombination | null): number {
+  if (!active || !['single', 'double', 'triple'].includes(active.type)) return 0;
+  return active.cards.every((c) => c.rank === '2') ? active.length : 0;
+}
+
+// Only a response to double or triple Poker may exceed the usual limit.
+export function evaluateResponse(
+  cards: Card[],
+  active?: EvaluatedCombination | null,
+  config: GameRulesConfig = DEFAULT_GAME_RULES,
+) {
+  if (cards.length <= MAX_PLAY_CARDS) return evaluateCombination(cards, config);
+  const size = pokerSize(active);
+  if (cards.length !== size * 4 || hasDuplicateCards(cards)) return null;
+  const groups = [...groupByRank(cards).values()];
+  if (groups.length !== size || groups.some((group) => group.length !== 4)) return null;
+  const first = evaluateCombination(groups[0], config);
+  if (!first || first.type !== 'boom') return null;
+  return {
+    ...first,
+    length: cards.length,
+    cards: sortCards(cards, config),
+    label: size + ' Boom · Menang langsung',
+  };
+}
+
 export function evaluateCombination(
   inputCards: Card[],
   config: GameRulesConfig = DEFAULT_GAME_RULES,

@@ -1,6 +1,7 @@
 import { DEFAULT_GAME_RULES, type GameRulesConfig } from '../constants/index.js';
 import type { EvaluatedCombination } from '../types/index.js';
 
+import { pokerSize } from './combinations.js';
 import { getRankValue } from './rules.js';
 
 export interface BeatCheckResult {
@@ -19,6 +20,12 @@ export function canBeatCombination(
   active: EvaluatedCombination,
   config: GameRulesConfig = DEFAULT_GAME_RULES,
 ): BeatCheckResult {
+  const size = pokerSize(active);
+  if (size && challenger.type === 'boom') {
+    return challenger.length === size * 4
+      ? { canBeat: true }
+      : { canBeat: false, reason: 'Perlu ' + size + ' seri Boom untuk melawan Poker ini.' };
+  }
   // Once a Boom is active, only a higher Boom can beat it
   if (active.type === 'boom') {
     if (challenger.type !== 'boom') {

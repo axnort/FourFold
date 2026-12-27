@@ -1,6 +1,6 @@
 import { DEFAULT_GAME_RULES, type GameRulesConfig } from '../constants/index.js';
 import type { Card, EvaluatedCombination } from '../types/index.js';
-import { evaluateCombination } from './combinations.js';
+import { evaluateCombination, pokerSize } from './combinations.js';
 import { canBeatCombination } from './comparator.js';
 import { getRankValue, sortCards } from './rules.js';
 
@@ -107,6 +107,12 @@ export function findHintMove(
   // When leading, suggest the lowest single card
   if (!activeCombination) {
     return [sorted[0]];
+  }
+
+  const size = pokerSize(activeCombination);
+  if (size) {
+    const booms = findBooms(sorted, config);
+    if (booms.length >= size) return booms.slice(0, size).flatMap((b) => b.cards);
   }
 
   const groups = groupByRank(sorted);

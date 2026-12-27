@@ -10,7 +10,15 @@ import { Button } from '@/components/ui/button';
 import type { GameSocket } from '@/lib/socket';
 import { SOCKET_URL, cn } from '@/lib/utils';
 
-export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }) {
+export function WatchRoom({
+  code,
+  gameId,
+  onExit,
+}: {
+  code: string;
+  gameId?: string;
+  onExit: () => void;
+}) {
   const [viewer, setViewer] = useState<GameSocket>();
   const [room, setRoom] = useState<RoomPublicState | null>(null);
   const [notice, setNotice] = useState('Connecting…');
@@ -21,7 +29,7 @@ export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }
     });
     setViewer(socket);
     socket.on('connect', () => {
-      socket.timeout(8000).emit('room:watch', code, (error, res) => {
+      socket.timeout(8000).emit('room:watch', gameId ? { gameId } : code, (error, res) => {
         if (error) return setNotice('No response. Leave and try again.');
         if (!res.ok) return setNotice(res.error.message);
         setRoom(res.data);
@@ -38,7 +46,7 @@ export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }
     return () => {
       socket.disconnect();
     };
-  }, [code]);
+  }, [code, gameId]);
   const game = room?.game;
   const turn = game?.players.find((p) => p.isCurrentTurn);
   const result = game?.finished;
@@ -50,7 +58,9 @@ export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }
             <p className="flex items-center gap-2 text-emerald-300 text-xs uppercase tracking-widest">
               <Eye size={16} /> Spectator
             </p>
-            <h1 className="text-xl font-bold mt-1">Room {code}</h1>
+            <h1 className="text-xl font-bold mt-1">
+              {gameId ? 'Pertandingan langsung' : 'Room ' + code}
+            </h1>
           </div>
           <Button variant="secondary" onClick={onExit}>
             Leave
@@ -95,7 +105,12 @@ export function WatchRoom({ code, onExit }: { code: string; onExit: () => void }
                   <ol className="space-y-2">
                     {result.standings.map((p, i) => (
                       <li key={p.playerId}>
-                        #{i + 1} {p.nickname} {p.cardCount > 0 && '· Lost'}
+                        {result.reason === 'boom'
+                          ? p.isWinner
+                            ? '🏆 Menang dengan Boom · '
+                            : ''
+                          : '#' + (i + 1) + ' '}
+                        {p.nickname} {result.reason === 'winner' && p.cardCount > 0 && '· Lost'}
                       </li>
                     ))}
                   </ol>

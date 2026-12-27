@@ -231,7 +231,7 @@ describe('Combinations & Comparisons', () => {
     expect(evaluateCombination([c('4', 'D'), c('5', 'C'), c('6', 'H'), c('7', 'S')])).toBeNull();
   });
 
-  it('enforces Boom rules: beats only lower Boom, rejected vs others', () => {
+  it('enforces Boom rules: beats lower Boom or single Poker', () => {
     const boom7 = evaluateCombination([c('7', 'D'), c('7', 'C'), c('7', 'H'), c('7', 'S')])!;
     const boom9 = evaluateCombination([c('9', 'D'), c('9', 'C'), c('9', 'H'), c('9', 'S')])!;
     const single2S = evaluateCombination([c('2', 'S')])!;
@@ -240,7 +240,7 @@ describe('Combinations & Comparisons', () => {
     const triple8 = evaluateCombination([c('8', 'D'), c('8', 'C'), c('8', 'H')])!;
 
     expect(boom7.type).toBe('boom');
-    expect(canBeatCombination(boom7, single2S).canBeat).toBe(false);
+    expect(canBeatCombination(boom7, single2S).canBeat).toBe(true);
     expect(canBeatCombination(boom7, singleAS).canBeat).toBe(false);
     expect(canBeatCombination(boom7, pair5).canBeat).toBe(false);
     expect(canBeatCombination(boom7, triple8).canBeat).toBe(false);
@@ -370,11 +370,43 @@ describe('CardGameEngine Flow', () => {
     expect(respondTimeout.actionType).toBe('trickReset');
   });
 
-  it('never suggests a Boom against a single 2', () => {
+  it.each([1, 2, 3])('ends immediately for exactly %i Booms vs matching Poker', (count) => {
+    const deck = createStandardDeck();
+    const bombs = deck.filter((c) => ['7', '8', '9'].includes(c.rank));
+    const twos = deck.filter((c) => c.rank === '2').slice(0, count);
+    const rest = deck.filter((c) => !bombs.includes(c) && !twos.includes(c) && c.id !== '3S');
+    const a = [c('3', 'S'), ...twos, ...rest.splice(0, 25 - count)];
+    const b = [...bombs, ...rest];
+    const game = new CardGameEngine({
+      gameId: 'boom',
+      players,
+      injectedDeck: a.flatMap((card, i) => [card, b[i]]),
+    });
+    game.discardThrees();
+    const ids = bombs.slice(0, 4 * count).map((c) => c.id);
+    if (count > 1)
+      expect(
+        game.playCards({ playerId: 'p0', cardIds: a.slice(6, 6 + count * 4).map((c) => c.id) }).ok,
+      ).toBe(false);
+    expect(game.playCards({ playerId: 'p0', cardIds: twos.map((c) => c.id) }).ok).toBe(true);
+    expect(
+      findHintMove(game.getPrivateHand('p1')!.cards, game.getPublicState().activeCombination),
+    ).toHaveLength(count * 4);
+    const play = (cardIds: string[]) => game.playCards({ playerId: 'p1', cardIds });
+    expect(play(bombs.slice(0, count === 1 ? 8 : 4).map((c) => c.id)).ok).toBe(false);
+    expect(play([...ids.slice(1), rest.at(-1)!.id]).ok).toBe(false);
+    const result = play(ids);
+    expect(result.finished?.reason).toBe('boom');
+    expect(result.finished?.winnerId).toBe('p1');
+    expect(result.finished?.standings[0].cardCount).toBeGreaterThan(0);
+    expect(game.getStatus()).toBe('finished');
+  });
+
+  it('suggests a winning Boom against a single 2', () => {
     const hand = [c('4', 'D'), c('7', 'D'), c('7', 'C'), c('7', 'H'), c('7', 'S')];
     const single2S = evaluateCombination([c('2', 'S')])!;
     const hint = findHintMove(hand, single2S);
-    expect(hint).toBeNull();
+    expect(hint).toHaveLength(4);
     expect(findHintMove([c('2', 'S')], evaluateCombination([c('2', 'H')])!)).toHaveLength(1);
   });
 });

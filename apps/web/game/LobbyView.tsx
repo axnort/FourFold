@@ -89,7 +89,7 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#272C30]">
         <div>
           <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-[#D6B46C]">
-            Private Room Lobby
+            Lobi · Pertandingan bisa ditonton publik
           </p>
           <h1 className="text-2xl font-semibold text-[#F4F4EF] mt-0.5">Waiting for players</h1>
         </div>
@@ -109,11 +109,19 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" onClick={copyCode}>
-            {copiedCode ? <Check className="w-3.5 h-3.5 text-[#4ADE80]" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedCode ? (
+              <Check className="w-3.5 h-3.5 text-[#4ADE80]" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
             Copy Code
           </Button>
           <Button variant="secondary" size="sm" onClick={copyInviteLink}>
-            {copiedLink ? <Check className="w-3.5 h-3.5 text-[#4ADE80]" /> : <Link2 className="w-3.5 h-3.5" />}
+            {copiedLink ? (
+              <Check className="w-3.5 h-3.5 text-[#4ADE80]" />
+            ) : (
+              <Link2 className="w-3.5 h-3.5" />
+            )}
             Copy Invite Link
           </Button>
         </div>
@@ -152,7 +160,9 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-sm font-semibold text-[#F4F4EF] truncate">
-                        {player.id === session.playerId ? `${player.nickname} (You)` : player.nickname}
+                        {player.id === session.playerId
+                          ? `${player.nickname} (You)`
+                          : player.nickname}
                       </span>
                       {player.isHost && (
                         <Crown className="w-3.5 h-3.5 text-[#E6C16C] shrink-0" aria-label="Host" />
@@ -202,11 +212,7 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
             </Button>
           ) : (
             <>
-              <Button
-                variant="secondary"
-                onClick={toggleReady}
-                disabled={togglingReady}
-              >
+              <Button variant="secondary" onClick={toggleReady} disabled={togglingReady}>
                 {me?.isReady ? 'Ready ✓' : 'Set Ready'}
               </Button>
               <Button onClick={startGame} disabled={!allReady || starting}>

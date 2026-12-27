@@ -1,6 +1,6 @@
 import { DEFAULT_GAME_RULES, type GameRulesConfig } from '../constants/index.js';
 import type { Card, EvaluatedCombination } from '../types/index.js';
-import { evaluateCombination } from './combinations.js';
+import { evaluateResponse } from './combinations.js';
 import { canBeatCombination } from './comparator.js';
 import { hasDuplicateCards } from './rules.js';
 
@@ -65,7 +65,7 @@ export function validatePlayMove(params: {
     return { valid: false, code: 'DUPLICATE_CARDS', message: 'Duplicate cards are not allowed.' };
   }
 
-  const combination = evaluateCombination(selectedCards, config);
+  const combination = evaluateResponse(selectedCards, activeCombination, config);
   if (!combination) {
     return {
       valid: false,

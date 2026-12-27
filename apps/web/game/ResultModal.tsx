@@ -44,8 +44,8 @@ export function ResultModal({
                 </div>
                 <h2 className="text-xl font-semibold text-[#F4F4EF]">Match Ended</h2>
                 <p className="text-sm text-[#9CA3AF] mt-1">
-                  {finished.disconnectedNickname} disconnected permanently. Everyone is returning
-                  to the lobby without a winner.
+                  {finished.disconnectedNickname} disconnected permanently. Everyone is returning to
+                  the lobby without a winner.
                 </p>
               </>
             ) : (
@@ -65,16 +65,26 @@ export function ResultModal({
                   {iWon ? 'You Won!' : `${finished.winnerNickname} Won!`}
                 </h2>
                 <p className="text-sm text-[#9CA3AF] mt-1">
-                  {finished.standings.at(-1)?.nickname} lost with {finished.standings.at(-1)?.cardCount} cards left.
+                  {finished.reason === 'boom'
+                    ? 'Menang langsung dengan Boom melawan Poker!'
+                    : finished.standings.at(-1)?.nickname +
+                      ' kalah dengan ' +
+                      finished.standings.at(-1)?.cardCount +
+                      ' kartu tersisa.'}
                 </p>
               </>
             )}
 
             <div className="mt-5 rounded-[10px] bg-[#151719] border border-[#2C3135] divide-y divide-[#252A2E] text-left">
               {finished.standings.map((entry, idx) => (
-                <div key={entry.playerId} className="flex items-center justify-between px-3.5 py-2.5">
+                <div
+                  key={entry.playerId}
+                  className="flex items-center justify-between px-3.5 py-2.5"
+                >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-xs font-mono text-[#6B7280] w-4">{idx + 1}.</span>
+                    <span className="text-xs font-mono text-[#6B7280] w-4">
+                      {finished.reason === 'boom' ? '' : idx + 1 + '.'}
+                    </span>
                     <div
                       className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold text-[#F4F4EF] shrink-0"
                       style={{ backgroundColor: entry.avatarColor }}
@@ -84,7 +94,9 @@ export function ResultModal({
                     <span className="text-sm text-[#F4F4EF] truncate">
                       {entry.playerId === myPlayerId ? 'You' : entry.nickname}
                     </span>
-                    {!isDisconnect && entry.cardCount > 0 && <span className="text-xs text-red-300">Lost</span>}
+                    {finished.reason === 'winner' && entry.cardCount > 0 && (
+                      <span className="text-xs text-red-300">Lost</span>
+                    )}
                     {entry.isWinner && (
                       <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#1D3B2B] text-[#7DD3A2] font-semibold">
                         First

@@ -8,6 +8,7 @@ import type {
   PrivateHandPayload,
 } from '../types/index.js';
 import { createStandardDeck, dealHands, shuffleDeck, type RandomIntFn } from './deck.js';
+import { pokerSize } from './combinations.js';
 import { TurnManager } from './turn-manager.js';
 import { validatePassMove, validatePlayMove } from './validator.js';
 
@@ -254,6 +255,8 @@ export class CardGameEngine {
     player.hasPassed = false;
 
     const now = this.nowFn();
+    const instantWin =
+      validation.combination.type === 'boom' && pokerSize(this.activeCombination) > 0;
     this.activeCombination = validation.combination;
     this.lastSuccessfulPlayerId = player.id;
     this.lastPlay = {
@@ -265,6 +268,18 @@ export class CardGameEngine {
     this.consecutivePasses = 0;
     this.lastActionNote = `${player.nickname} played ${validation.combination.label}`;
     this.stateVersion++;
+
+    if (instantWin) {
+      this.status = 'finished';
+      this.finished = this.buildWinnerSummary(player, now, true);
+      this.lastActionNote = player.nickname + ' menang langsung dengan Boom melawan Poker!';
+      return {
+        ok: true,
+        actionType: 'finished',
+        combination: validation.combination,
+        finished: this.finished,
+      };
+    }
 
     if (!player.hand.length) {
       this.finishOrder.push(player);
@@ -438,14 +453,21 @@ export class CardGameEngine {
     return summary;
   }
 
-  private buildWinnerSummary(winner: InternalPlayer, finishedAt: number): GameFinishedSummary {
+  private buildWinnerSummary(
+    winner: InternalPlayer,
+    finishedAt: number,
+    boom = false,
+  ): GameFinishedSummary {
+    const ordered = boom
+      ? [winner, ...this.players.filter((p) => p !== winner)]
+      : [...this.finishOrder, ...this.players.filter((p) => p.hand.length)];
     return {
-      reason: 'winner',
+      reason: boom ? 'boom' : 'winner',
       winnerId: winner.id,
       winnerNickname: winner.nickname,
       winnerInitials: winner.initials,
       winnerAvatarColor: winner.avatarColor,
-      standings: [...this.finishOrder, ...this.players.filter((p) => p.hand.length)].map((p) => ({
+      standings: ordered.map((p) => ({
         playerId: p.id,
         nickname: p.nickname,
         initials: p.initials,

@@ -3,7 +3,8 @@
 import {
   MAX_PLAY_CARDS,
   canBeatCombination,
-  evaluateCombination,
+  evaluateResponse,
+  pokerSize,
   findHintMove,
   type GamePlayerPublic,
 } from '@card-room/shared';
@@ -166,10 +167,12 @@ export function GameTable() {
     [hand, selectedCardIds],
   );
 
+  const boomCount = pokerSize(game?.activeCombination);
+  const selectionLimit = Math.max(MAX_PLAY_CARDS, boomCount * 4);
   const selectionEval = useMemo(() => {
     if (selectedCards.length === 0)
       return { valid: false, label: 'No cards selected', reason: null };
-    const combo = evaluateCombination(selectedCards);
+    const combo = evaluateResponse(selectedCards, game?.activeCombination);
     if (!combo) {
       return { valid: false, label: 'Invalid combination', reason: 'Not a valid combination' };
     }
@@ -399,6 +402,11 @@ export function GameTable() {
           </div>
         </div>
 
+        {boomCount > 0 && isMyTurn && (
+          <p className="text-center text-sm text-amber-200">
+            Lawan Poker dengan {boomCount} seri Boom ({boomCount * 4} kartu) untuk langsung menang.
+          </p>
+        )}
         {/* Local Player Hand Area */}
         <div className="mt-1 pt-2 border-t border-[#262B2F]">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
@@ -445,10 +453,13 @@ export function GameTable() {
                   disabled={discarding}
                   onClick={() => {
                     if (
-                      selectedCardIds.length >= MAX_PLAY_CARDS &&
+                      selectedCardIds.length >= selectionLimit &&
                       !selectedCardIds.includes(card.id)
                     ) {
-                      showToast('Maksimal 5 kartu. Batalkan satu pilihan dulu.', 'info');
+                      showToast(
+                        'Maksimal ' + selectionLimit + ' kartu. Batalkan satu pilihan dulu.',
+                        'info',
+                      );
                       return;
                     }
                     toggleSelectCard(card.id);

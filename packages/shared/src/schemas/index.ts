@@ -58,7 +58,11 @@ export const roomStartSchema = z.object({
 export const gamePlaySchema = z.object({
   roomCode: roomCodeSchema,
   sessionToken: sessionTokenSchema,
-  cardIds: z.array(cardIdSchema).min(1).max(MAX_PLAY_CARDS),
+  cardIds: z
+    .array(cardIdSchema)
+    .min(1)
+    .max(12)
+    .refine((cards) => cards.length <= MAX_PLAY_CARDS || cards.length === 8 || cards.length === 12),
   expectedStateVersion: z.number().int().nonnegative(),
   actionId: actionIdSchema,
 });

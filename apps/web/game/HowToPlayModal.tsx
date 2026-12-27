@@ -28,7 +28,7 @@ const examples = [
   ],
   [
     'Boom',
-    'Empat kartu dengan angka yang sama. Hanya bisa melawan Boom yang lebih rendah.',
+    'Empat kartu dengan angka yang sama. Bisa membuka meja atau melawan Boom yang lebih rendah. Melawan Poker memberi kemenangan langsung.',
     [
       ['Q', 'D'],
       ['Q', 'C'],
@@ -143,13 +143,13 @@ export function HowToPlayModal() {
                   <span className="text-red-300">♥ Hati</span> &lt; ♠ Sekop
                 </p>
                 <p>
-                  Angka lebih penting daripada lambang. Contohnya, 2♥ hanya bisa dikalahkan oleh 2♠.
-                  Bahkan Boom tidak bisa mengalahkan kartu 2 tunggal.
+                  Untuk kartu tunggal, angka lebih penting daripada lambang. Contohnya, 2♥ bisa
+                  dilawan dengan 2♠. Ada pengecualian khusus untuk Boom.
                 </p>
               </section>
               <section>
                 <h3 className="font-semibold text-[#7DD3A2] mb-2">
-                  Kombinasi yang sah · Maksimal 5 kartu
+                  Kombinasi biasa · Maksimal 5 kartu
                 </h3>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {examples.map(([name, description, cards]) => (
@@ -180,9 +180,22 @@ export function HowToPlayModal() {
                     <strong>Play Cards</strong>. Tekan <strong>Hint</strong> untuk mendapat saran.
                   </li>
                   <li>
-                    Lawan dengan kombinasi sejenis yang lebih kuat. Misalnya, Flush hanya bisa
-                    dilawan dengan Flush. Lima kartu berurutan dengan lambang yang sama dihitung
-                    sebagai Flush.
+                    <strong>Menang langsung dengan Boom.</strong> Poker adalah kartu angka 2. Lawan
+                    satu 2 dengan satu seri Boom (4 kartu), dua 2 dengan dua seri (8 kartu), atau
+                    tiga 2 dengan tiga seri (12 kartu). Setiap seri berisi empat kartu berangka
+                    sama. Contohnya, lawan 2♥ 2♠ dengan empat 7 dan empat 9 sekaligus. Kamu langsung
+                    menang meski masih punya kartu. Hanya aturan ini yang boleh melewati batas lima
+                    kartu.
+                  </li>
+                  <li>
+                    Empat kartu 2 adalah Boom biasa. Boom melawan Boom tidak mengakhiri permainan
+                    secara otomatis. Kartu 2 dalam Flush atau Full House juga tidak memicu
+                    kemenangan langsung.
+                  </li>
+                  <li>
+                    Selain pengecualian tadi, lawan dengan kombinasi sejenis yang lebih kuat.
+                    Misalnya, Flush hanya bisa dilawan dengan Flush. Lima kartu berurutan dengan
+                    lambang yang sama dihitung sebagai Flush.
                   </li>
                   <li>
                     Tekan <strong>Pass</strong> untuk melewati giliran. Kamu masih boleh bermain
@@ -209,7 +222,9 @@ export function HowToPlayModal() {
                 </ul>
               </section>
               <p>
-                Ingin menonton? Masukkan kode di <strong>Join Room</strong>, lalu pilih{' '}
+                Saat pertandingan mulai, nama pemain tampil di beranda. Siapa pun bisa memilih{' '}
+                <strong>Tonton</strong> di bagian <strong>Sedang bermain</strong> tanpa kode. Untuk
+                menonton lewat kode, masukkan kode di <strong>Join Room</strong>, lalu pilih{' '}
                 <strong>Watch as spectator</strong>. Kartu di tangan pemain dan percakapan tetap
                 pribadi.
               </p>
