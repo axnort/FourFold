@@ -1,8 +1,17 @@
 'use client';
 
 import { WatchRoom } from './WatchRoom';
-import { ROOM_CODE_LENGTH, type PublicLobby } from '@card-room/shared';
-import { ArrowRight, DoorOpen, HelpCircle, Plus, ShieldCheck, User, Users } from 'lucide-react';
+import { ROOM_CODE_LENGTH, type StreakBoard, type PublicLobby } from '@card-room/shared';
+import {
+  ArrowRight,
+  DoorOpen,
+  HelpCircle,
+  Plus,
+  ShieldCheck,
+  Trophy,
+  User,
+  Users,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
@@ -88,6 +97,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
   const setChatMessages = useGameStore((s) => s.setChatMessages);
   const setHowToPlayOpen = useGameStore((s) => s.setHowToPlayOpen);
 
+  const [board, setBoard] = useState<StreakBoard>();
   const [online, setOnline] = useState<number>();
   const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
   const [selected, setSelected] = useState<PublicLobby>();
@@ -112,6 +122,9 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
       if (document.hidden) return;
       const socket = getSocket();
       if (!socket.connected) return;
+      socket.timeout(4000).emit('streaks:list', (err, result) => {
+        if (!err) setBoard(result);
+      });
       socket.timeout(4000).emit('presence:count', (err, count) => {
         setOnline(err ? undefined : count);
       });
@@ -340,6 +353,38 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                 </div>
               </form>
             )}
+          </section>
+        )}
+        {connectionState === 'connected' && board && (
+          <section className="mt-4 w-full max-w-[440px] rounded-xl border border-[#383831] bg-[#1c2023] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-semibold text-[#f1cf80]">
+                <Trophy size={17} />
+                Leaderboard Streak
+              </h2>
+              <span className="text-xs text-stone-300 tabular-nums">
+                Kamu · {board.mine?.current ?? 0}×
+              </span>
+            </div>
+            {board.leaders.length ? (
+              <ol className="mt-2 max-h-48 divide-y divide-white/10 overflow-y-auto">
+                {board.leaders.map((entry, index) => (
+                  <li key={index} className="flex items-center gap-3 py-2 text-sm">
+                    <span className="w-5 text-center text-stone-400">{index + 1}</span>
+                    <span className="flex-1 truncate">{entry.name}</span>
+                    <strong className="text-amber-200 tabular-nums">{entry.current}×</strong>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-sm text-stone-300">
+                Belum ada streak. Raih juara pertama untuk masuk!
+              </p>
+            )}
+            <p className="mt-2 text-xs leading-5 text-stone-400">
+              10 streak juara pertama tertinggi. Streak berakhir saat kalah atau offline selama 3
+              menit.
+            </p>
           </section>
         )}
         {/* Form Card matching Figma */}

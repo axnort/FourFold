@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { Streaks } from './streaks.js';
 import {
   chatSendSchema,
   chatTypingSchema,
@@ -140,6 +142,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         room.status = 'finished';
         room.stateVersion++;
         roomManager.clearTurnTimer(room);
+        streaks.record(room.players, result.finished);
         io.to(room.code).emit('game:finished', result.finished);
         broadcastSystemChat(room.code, `${result.finished.winnerNickname} won the game!`);
       }
@@ -159,15 +162,24 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
     });
   }
 
+  const streaks = new Streaks();
   const visitors = new Map<string, number>();
   io.on('connection', (socket: TypedSocket) => {
     const id = socket.handshake.auth?.visitorId;
     const key = typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id) ? id : socket.id;
+    const visitorKey = createHash('sha256').update(key).digest('hex');
+    socket.on('streaks:list', (ack) => {
+      if (typeof ack === 'function') ack(streaks.list(visitorKey));
+    });
+    streaks.connected(visitorKey);
     visitors.set(key, (visitors.get(key) ?? 0) + 1);
     socket.once('disconnect', () => {
       const remaining = (visitors.get(key) ?? 1) - 1;
       if (remaining) visitors.set(key, remaining);
-      else visitors.delete(key);
+      else {
+        visitors.delete(key);
+        streaks.disconnected(visitorKey);
+      }
     });
     socket.on('presence:count', (ack) => {
       if (typeof ack === 'function') ack(visitors.size);
@@ -236,6 +248,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       }
 
       const { room, player } = roomManager.createRoom(parsed.data.nickname, socket.id);
+      player.visitorKey = visitorKey;
       socket.join(room.code);
       chatManager.addSystemMessage(room.code, `${player.nickname} opened the table.`);
 
@@ -280,6 +293,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       }
 
       const { room, player } = result;
+      player.visitorKey = visitorKey;
       socket.join(room.code);
       broadcastSystemChat(room.code, `${player.nickname} joined the room.`);
 
@@ -522,6 +536,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         room.status = 'finished';
         room.stateVersion++;
         roomManager.clearTurnTimer(room);
+        streaks.record(room.players, result.finished);
         io.to(room.code).emit('game:finished', result.finished);
         broadcastSystemChat(
           room.code,

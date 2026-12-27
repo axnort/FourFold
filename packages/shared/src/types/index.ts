@@ -106,6 +106,15 @@ export interface ChatMessage {
   timestamp: number;
 }
 
+export interface StreakEntry {
+  name: string;
+  current: number;
+}
+export interface StreakBoard {
+  leaders: StreakEntry[];
+  mine: StreakEntry | null;
+}
+
 export interface PublicLobby {
   code: string;
   host: string;

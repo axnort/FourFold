@@ -2,6 +2,7 @@ import type {
   AckResponse,
   LiveTable,
   PublicLobby,
+  StreakBoard,
   ChatMessage,
   EvaluatedCombination,
   GameFinishedSummary,
@@ -45,6 +46,7 @@ export interface RoomJoinedPayload {
 }
 
 export interface ClientToServerEvents {
+  'streaks:list': (ack: (board: StreakBoard) => void) => void;
   'presence:count': (ack: (count: number) => void) => void;
   'room:listLobbies': (ack: (tables: PublicLobby[]) => void) => void;
   'room:listLive': (ack: (tables: LiveTable[]) => void) => void;

@@ -16,6 +16,7 @@ import {
 } from '../utils/security.js';
 
 export interface InternalRoomPlayer extends RoomPlayer {
+  visitorKey?: string;
   sessionToken: string;
   socketId: string | null;
   disconnectTimer: NodeJS.Timeout | null;
