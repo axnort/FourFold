@@ -99,7 +99,7 @@ export const DEFAULT_GAME_RULES: GameRulesConfig = {
   straightRequireEqualLength: true,
   boomSize: 4,
   fullHouseCompareSuits: true,
-  minPlayers: 2,
+  minPlayers: 4,
   maxPlayers: 4,
   turnDurationSeconds: 20,
   passEliminatesFromTrick: false,

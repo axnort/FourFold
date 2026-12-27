@@ -22,7 +22,8 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
 
   const me = room.players.find((p) => p.id === session.playerId);
   const isHost = room.hostId === session.playerId;
-  const allReady = room.players.length >= room.minPlayers && room.players.every((p) => p.isReady);
+  const needed = room.maxPlayers - room.players.length;
+  const allReady = needed === 0 && room.players.every((p) => p.isOnline && p.isReady);
 
   const slots = Array.from({ length: room.maxPlayers }, (_, idx) => {
     return room.players.find((p) => p.seatIndex === idx) ?? null;
@@ -91,11 +92,17 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
           <p className="text-[11px] uppercase tracking-[0.14em] font-semibold text-[#D6B46C]">
             Lobi · Pertandingan bisa ditonton publik
           </p>
-          <h1 className="text-2xl font-semibold text-[#F4F4EF] mt-0.5">Waiting for players</h1>
+          <h1 className="text-2xl font-semibold text-[#F4F4EF] mt-0.5">
+            {needed
+              ? 'Menunggu ' + needed + ' pemain lagi'
+              : allReady
+                ? 'Semua pemain siap'
+                : 'Menunggu pemain siap'}
+          </h1>
         </div>
         <Badge variant="muted" className="py-1 px-3 text-xs">
           <Users className="w-3.5 h-3.5 text-[#7DD3A2]" />
-          {room.players.length}/{room.maxPlayers} players
+          {room.players.length}/{room.maxPlayers} pemain
         </Badge>
       </div>
 
@@ -191,7 +198,7 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
 
       {/* Rules summary note */}
       <p className="text-xs text-[#9CA3AF] mt-5">
-        Buang semua 3 bersama · Pemegang 3♠ mulai · 2–4 pemain · 20 detik per giliran
+        Buang semua 3 bersama · Pemegang 3♠ mulai · Wajib 4 pemain · 20 detik per giliran
       </p>
 
       {/* Bottom controls */}
@@ -226,9 +233,9 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
 
       {isHost && !allReady && (
         <p className="text-right text-xs text-[#9CA3AF] mt-2">
-          {room.players.length < room.minPlayers
-            ? `Need at least ${room.minPlayers} players to start.`
-            : 'Waiting for all players to mark Ready.'}
+          {needed
+            ? 'Bagikan kode room untuk mengisi kursi kosong.'
+            : 'Keempat pemain harus terhubung dan siap.'}
         </p>
       )}
     </div>

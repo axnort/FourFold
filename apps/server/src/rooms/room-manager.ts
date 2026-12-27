@@ -306,21 +306,21 @@ export class RoomManager {
     if (room.status === 'playing') {
       return { ok: false, code: 'ALREADY_PLAYING', message: 'Game is already in progress.' };
     }
-    if (room.players.size < this.rules.minPlayers) {
+    if (room.players.size !== this.rules.maxPlayers) {
       return {
         ok: false,
         code: 'NOT_ENOUGH_PLAYERS',
-        message: `At least ${this.rules.minPlayers} players are required to start.`,
+        message: 'Permainan hanya bisa dimulai dengan tepat 4 pemain.',
       };
     }
 
     const playersList = [...room.players.values()].sort((a, b) => a.seatIndex - b.seatIndex);
-    const allReady = playersList.every((p) => p.isReady);
+    const allReady = playersList.every((p) => p.isOnline && p.isReady);
     if (!allReady) {
       return {
         ok: false,
         code: 'PLAYERS_NOT_READY',
-        message: 'Everyone must be ready before starting.',
+        message: 'Keempat pemain harus terhubung dan siap.',
       };
     }
 

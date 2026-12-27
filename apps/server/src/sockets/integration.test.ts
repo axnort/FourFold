@@ -76,8 +76,18 @@ describe('Socket.IO Multiplayer Integration', () => {
         });
       });
 
+    const tryEarlyStart = async (sock: TestSocket, sessionToken: string) => {
+      await sock.emitWithAck('room:ready', { roomCode: code, sessionToken, ready: true });
+      const start = await c1.emitWithAck('room:start', {
+        roomCode: code,
+        sessionToken: created.session.sessionToken,
+      });
+      expect(start).toMatchObject({ ok: false, error: { code: 'NOT_ENOUGH_PLAYERS' } });
+    };
     const s2 = await join(c2, 'Bob');
+    await tryEarlyStart(c2, s2.sessionToken);
     const s3 = await join(c3, 'Cara');
+    await tryEarlyStart(c3, s3.sessionToken);
     const s4 = await join(c4, 'Dan');
 
     // 5th player rejected (ROOM_FULL)

@@ -52,25 +52,8 @@ describe('Deck & Dealing', () => {
     expect(totalRemaining).toBe(52);
   });
 
-  it('deals 26 each for 2 players and keeps all threes', () => {
-    const deck = createStandardDeck();
-    const deal = dealHands(deck, 2);
-    expect(deal.unusedCards).toHaveLength(0);
-    expect(deal.removedRank3Count).toBe(0);
-    expect(deal.hands.reduce((s, h) => s + h.length, 0)).toBe(52);
-  });
-
-  it('deals 17 each for 3 players and ensures 3S is always dealt', () => {
-    const deck = createStandardDeck();
-    // Place 3S at the very last index (51) so it would otherwise be unused
-    const idx3S = deck.findIndex((card) => card.id === '3S');
-    [deck[51], deck[idx3S]] = [deck[idx3S], deck[51]];
-
-    const deal = dealHands(deck, 3, undefined, () => 0);
-    expect(deal.unusedCards).toHaveLength(1);
-    expect(deal.unusedCards[0].id).not.toBe('3S');
-    expect(deal.hands[deal.originalStarterIndex].some((c) => c.id === '3S')).toBe(true);
-    expect(deal.hands.flat().filter((c) => c.rank === '3')).toHaveLength(4);
+  it.each([1, 2, 3, 5])('rejects %i players under standard FourFold rules', (count) => {
+    expect(() => dealHands(createStandardDeck(), count)).toThrow();
   });
 });
 
@@ -251,7 +234,7 @@ describe('Combinations & Comparisons', () => {
 });
 
 describe('CardGameEngine Flow', () => {
-  it.each([2, 3, 4])('keeps playing until only one of %i players remains', (count) => {
+  it.each([4])('keeps playing until only one of %i players remains', (count) => {
     const engine = new CardGameEngine({
       gameId: 'last',
       players: Array.from({ length: count }, (_, i) => ({
@@ -289,6 +272,7 @@ describe('CardGameEngine Flow', () => {
 
     const engine = new CardGameEngine({
       gameId: 'g1',
+      config: { minPlayers: 2 },
       players,
       injectedDeck: deck,
       nowFn: () => 1000,
@@ -352,7 +336,12 @@ describe('CardGameEngine Flow', () => {
     const idx3S = deck.findIndex((card) => card.id === '3S');
     [deck[0], deck[idx3S]] = [deck[idx3S], deck[0]];
 
-    const engine = new CardGameEngine({ gameId: 'g2', players, injectedDeck: deck });
+    const engine = new CardGameEngine({
+      gameId: 'g2',
+      config: { minPlayers: 2 },
+      players,
+      injectedDeck: deck,
+    });
     expect(engine.getPublicState().turnDurationSeconds).toBe(20);
     expect(engine.handleTimeout().actionType).toBe('discard');
     const before = engine.getPrivateHand('p0')!.cards;
@@ -379,6 +368,7 @@ describe('CardGameEngine Flow', () => {
     const b = [...bombs, ...rest];
     const game = new CardGameEngine({
       gameId: 'boom',
+      config: { minPlayers: 2 },
       players,
       injectedDeck: a.flatMap((card, i) => [card, b[i]]),
     });

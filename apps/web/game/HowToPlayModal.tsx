@@ -99,7 +99,7 @@ export function HowToPlayModal() {
             <div className="flex items-center justify-between pb-4 border-b border-[#2C3135]">
               <div>
                 <h2 className="text-lg font-semibold">Cara Bermain</h2>
-                <p className="text-xs text-[#9CA3AF]">Capsa Banting untuk 2–4 pemain</p>
+                <p className="text-xs text-[#9CA3AF]">Capsa Banting untuk 4 pemain</p>
               </div>
               <button
                 type="button"
@@ -119,9 +119,9 @@ export function HowToPlayModal() {
                   Permainan berakhir saat hanya satu pemain masih memegang kartu. Dialah yang kalah.
                 </p>
                 <p>
-                  Dari 52 kartu, tiap pemain mendapat 13 kartu jika bermain berempat, 17 jika
-                  bertiga (satu kartu disisihkan), atau 26 jika berdua. Semua kartu 3 ikut
-                  dibagikan.
+                  Permainan baru bisa dimulai saat tepat 4 pemain sudah terhubung dan siap. Penonton
+                  tidak dihitung. Semua 52 kartu dibagikan, masing-masing pemain mendapat 13 kartu
+                  termasuk kartu 3.
                 </p>
                 <p>
                   <strong>Buang semua 3 bersama.</strong> Begitu kartu dibagi, tekan{' '}

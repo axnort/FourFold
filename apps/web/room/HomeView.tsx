@@ -403,7 +403,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
         <div className="flex flex-wrap items-center justify-center gap-5 mt-5 text-xs text-[#9CA3AF]">
           <span className="flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5" />
-            Up to 4 players
+            Wajib 4 pemain
           </span>
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5" />

@@ -12,7 +12,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: `${process.env.NEXT_PUBLIC_APP_TITLE || 'Card Room'} — Private Multiplayer Card Game`,
-  description: 'A private real-time Big Two / Capsa Banting-inspired card game for 2–4 friends.',
+  description: 'A private real-time Big Two / Capsa Banting-inspired card game for 4 friends.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -2,7 +2,7 @@
   "name": "card-room",
   "private": true,
   "version": "1.0.0",
-  "description": "Private real-time Big Two / Capsa Banting-inspired card game for 2-4 friends",
+  "description": "Private real-time Big Two / Capsa Banting-inspired card game for 4 friends",
   "packageManager": "pnpm@9.15.9",
   "engines": {
     "node": ">=20.0.0"
