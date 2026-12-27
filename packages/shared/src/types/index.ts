@@ -71,6 +71,7 @@ export interface GameFinishedSummary {
 }
 
 export interface GamePublicState {
+  serverNow: number;
   discardingThrees: boolean;
   gameId: string;
   status: 'playing' | 'finished';

@@ -127,7 +127,7 @@ export function HowToPlayModal() {
                   <strong>Buang semua 3 bersama.</strong> Begitu kartu dibagi, tekan{' '}
                   <strong>Buang semua 3</strong> tanpa menunggu giliran. Dua atau tiga kartu 3
                   dibuang sekaligus. Kartu ini tidak perlu dilawan. Kalau kamu tidak punya 3, cukup
-                  tunggu. Setelah 15 detik, sistem membuang sisa kartu 3.
+                  tunggu. Setelah 20 detik, sistem membuang sisa kartu 3.
                 </p>
                 <p>
                   Nama pemegang <strong>3♠ (sekop atau love hitam)</strong> muncul di atas meja.
@@ -177,7 +177,7 @@ export function HowToPlayModal() {
                 <ul className="list-disc pl-5 space-y-2">
                   <li>
                     Giliran berjalan searah jarum jam. Pilih hingga lima kartu, lalu tekan{' '}
-                    <strong>Play Cards</strong>. Tekan <strong>Hint</strong> untuk mendapat saran.
+                    <strong>Mainkan</strong>. Tekan <strong>Saran</strong> untuk mendapat saran.
                   </li>
                   <li>
                     <strong>Menang langsung dengan Boom.</strong> Poker adalah kartu angka 2. Lawan
@@ -198,7 +198,7 @@ export function HowToPlayModal() {
                     lambang yang sama dihitung sebagai Flush.
                   </li>
                   <li>
-                    Tekan <strong>Pass</strong> untuk melewati giliran. Kamu masih boleh bermain
+                    Tekan <strong>Lewati</strong> untuk melewati giliran. Kamu masih boleh bermain
                     saat giliranmu kembali. Saat membuka meja, kamu wajib bermain.
                   </li>
                   <li>
@@ -207,17 +207,13 @@ export function HowToPlayModal() {
                     berikutnya yang masih punya kartu.
                   </li>
                   <li>
-                    Setiap giliran berlangsung <strong>15 detik</strong>. Saat waktunya habis,
+                    Setiap giliran berlangsung <strong>20 detik</strong>. Saat waktunya habis,
                     giliran otomatis dilewati tanpa mengeluarkan kartu, termasuk saat meja kosong.
                   </li>
                   <li>
-                    Saat muncul <strong>GILIRANMU</strong>, terdengar dua nada. Tekan ikon pengeras
+                    Saat muncul <strong>Giliranmu</strong>, terdengar dua nada. Tekan ikon pengeras
                     suara untuk mematikan atau menyalakannya. Nama pemain yang sedang mendapat
-                    giliran ditandai warna emas.
-                  </li>
-                  <li>
-                    Sentuh emoji untuk mengirim ledekan singkat ke meja. Semua pemain dan penonton
-                    bisa melihatnya.
+                    giliran ditandai warna emas. Lingkaran waktu berubah merah saat tersisa 5 detik.
                   </li>
                 </ul>
               </section>

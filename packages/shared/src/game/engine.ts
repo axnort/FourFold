@@ -144,6 +144,7 @@ export class CardGameEngine {
     return {
       gameId: this.gameId,
       status: this.status,
+      serverNow: this.nowFn(),
       discardingThrees: this.pendingThrees > 0,
       roundNumber: this.roundNumber,
       trickNumber: this.trickNumber,

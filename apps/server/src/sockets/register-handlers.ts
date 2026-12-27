@@ -5,7 +5,6 @@ import {
   gamePlaySchema,
   gameRematchSchema,
   gameSyncSchema,
-  TABLE_EMOTES,
   roomCodeSchema,
   roomCreateSchema,
   roomJoinSchema,
@@ -54,7 +53,6 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
   const createLimiter = new RateLimiter(8, 60_000);
   const joinLimiter = new RateLimiter(15, 60_000);
   const chatLimiter = new RateLimiter(10, 10_000);
-  const emoteLimiter = new RateLimiter(1, 2500);
   const actionLimiter = new RateLimiter(20, 5_000);
 
   function closeLive(code: string) {
@@ -82,7 +80,6 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
     createLimiter.cleanup();
     joinLimiter.cleanup();
     chatLimiter.cleanup();
-    emoteLimiter.cleanup();
     actionLimiter.cleanup();
     const expired = roomManager.cleanupExpiredRooms();
     for (const code of expired) {
@@ -406,22 +403,6 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       publishRoom(roomManager.toPublicState(room));
       scheduleNextTurnTimer(room);
       ack?.({ ok: true, data: { started: true } });
-    });
-
-    socket.on('game:emote', (index) => {
-      const member = roomManager.getBySocket(socket.id);
-      if (
-        !member ||
-        member.room.status !== 'playing' ||
-        !Number.isInteger(index) ||
-        !TABLE_EMOTES[index] ||
-        !emoteLimiter.allow(socket.id)
-      )
-        return;
-      io.to(member.room.code)
-        .to('watch:' + member.room.code)
-        .to('live:' + member.room.code)
-        .emit('game:emote', { playerId: member.player.id, text: TABLE_EMOTES[index] });
     });
 
     socket.on('game:discardThrees', (gameId, ack) => {

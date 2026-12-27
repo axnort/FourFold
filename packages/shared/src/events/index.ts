@@ -73,7 +73,6 @@ export interface ClientToServerEvents {
     gameId: string,
     ack: (response: AckResponse<{ discarded: true }>) => void,
   ) => void;
-  'game:emote': (index: number) => void;
   'game:play': (
     payload: GamePlayInput,
     ack?: (response: AckResponse<{ stateVersion: number }>) => void,
@@ -105,7 +104,6 @@ export interface ServerToClientEvents {
   'room:joined': (payload: RoomJoinedPayload) => void;
   'room:updated': (payload: RoomPublicState) => void;
   'room:closed': (payload: { roomCode: string; reason: string }) => void;
-  'game:emote': (payload: { playerId: string; text: string }) => void;
   'game:started': (payload: GamePublicState) => void;
   'game:state': (payload: GamePublicState) => void;
   'game:privateHand': (payload: PrivateHandPayload) => void;

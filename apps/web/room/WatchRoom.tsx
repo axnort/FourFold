@@ -3,7 +3,6 @@
 import type { RoomPublicState } from '@card-room/shared';
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import { TableSignals } from '@/game/TableSignals';
 import { Eye } from 'lucide-react';
 import { PlayingCard } from '@/cards/PlayingCard';
 import { Button } from '@/components/ui/button';
@@ -19,7 +18,6 @@ export function WatchRoom({
   gameId?: string;
   onExit: () => void;
 }) {
-  const [viewer, setViewer] = useState<GameSocket>();
   const [room, setRoom] = useState<RoomPublicState | null>(null);
   const [notice, setNotice] = useState('Connecting…');
   useEffect(() => {
@@ -27,7 +25,6 @@ export function WatchRoom({
       forceNew: true,
       transports: ['websocket', 'polling'],
     });
-    setViewer(socket);
     socket.on('connect', () => {
       socket.timeout(8000).emit('room:watch', gameId ? { gameId } : code, (error, res) => {
         if (error) return setNotice('No response. Leave and try again.');
@@ -72,7 +69,6 @@ export function WatchRoom({
           room && (
             <>
               <section className="rounded-3xl bg-[#194C38] border-4 border-[#34473D] text-center px-3 py-9 space-y-5">
-                {game && viewer && <TableSignals game={game} myTurn={false} spectator={viewer} />}
                 {game && (
                   <p className="text-amber-200">
                     Pemegang 3♠ ·{' '}

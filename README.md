@@ -38,7 +38,7 @@ card-room/
 - **Ranks (weak → strong):** `3 < 4 < 5 < 6 < 7 < 8 < 9 < 10 < J < Q < K < A < 2`
 - **Suits (weak → strong):** `♦ Diamonds (Bata) < ♣ Clubs (Keriting) < ♥ Hearts (Love Merah) < ♠ Spades (Love Hitam)`
 - **Dealing:** 52-card deck shuffled with Fisher–Yates + `crypto.randomInt`. 13 each (4 players), 17 each with 1 unused ensuring `3♠` is dealt (3 players), 26 each (2 players).
-- **Opening:** Everyone discards their threes simultaneously before play. Remaining threes are discarded after 15 seconds. The holder of 3♠ opens with any legal combination.
+- **Opening:** Everyone discards their threes simultaneously before play. Remaining threes are discarded after 20 seconds. The holder of 3♠ opens with any legal combination.
 - **Combinations:**
   1. **Single** — 1 card; compare rank, then suit.
   2. **Double** — 2 of the same rank; compare rank, then highest suit.
@@ -47,7 +47,7 @@ card-room/
   5. **Straight (Urutan)** — Exactly 5 consecutive distinct ranks (excludes `2` by default, no wraparound, equal length only). Compare highest rank, then suit of highest card.
   6. **Flush** — Exactly five cards of one suit, including suited sequences. Compare ranks from highest to lowest, then suit. Normal plays are limited to five cards.
   7. **Boom (Bomb)** — 4 of the same rank. Can open a trick or beat a lower Boom. Counter a single, pair or triple of twos with exactly one, two or three complete Booms respectively to win immediately. Active games are watchable from the homepage without a join code.
-- **Turns & Timers:** Clockwise play, 15s server-controlled deadline. A timeout skips the turn even on an empty table. Passing does not permanently eliminate a player from a trick. When all others pass consecutively, the table clears and the last successful player leads.
+- **Turns & Timers:** Clockwise play, 20s server-controlled deadline. A timeout skips the turn even on an empty table. Passing does not permanently eliminate a player from a trick. When all others pass consecutively, the table clears and the last successful player leads.
 - **Win Condition:** Players place in the order they empty their hands. The last player with cards loses. Spectators can watch public play using the room code.
 
 ## Local Development
@@ -89,7 +89,7 @@ pnpm build      # Production build for shared, server, and web
 PORT=4000
 NODE_ENV=development
 CLIENT_ORIGIN=http://localhost:3000
-TURN_DURATION_SECONDS=15
+TURN_DURATION_SECONDS=20
 RECONNECT_GRACE_SECONDS=60
 ROOM_EXPIRATION_MINUTES=60
 ```
@@ -105,7 +105,7 @@ NEXT_PUBLIC_APP_TITLE=Card Room
 
 1. **Backend on Railway (Singapore region recommended):**
    - Leave Root Directory unset. The root `railway.json` builds the shared package and starts the Socket.IO server. On Railway the default client origin is `https://fourfold-rouge.vercel.app`. Override it with `CLIENT_ORIGIN` if needed.
-   - Set environment variables: `NODE_ENV=production`, `CLIENT_ORIGIN=https://<your-vercel-domain>`, `TURN_DURATION_SECONDS=15`, `RECONNECT_GRACE_SECONDS=60`, `ROOM_EXPIRATION_MINUTES=60`.
+   - Set environment variables: `NODE_ENV=production`, `CLIENT_ORIGIN=https://<your-vercel-domain>`, `TURN_DURATION_SECONDS=20`, `RECONNECT_GRACE_SECONDS=60`, `ROOM_EXPIRATION_MINUTES=60`.
    - Health endpoint: `GET /health`.
    - Note: Disable idle sleep where possible on your Railway service.
 

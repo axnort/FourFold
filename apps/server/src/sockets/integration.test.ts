@@ -29,7 +29,6 @@ describe('Socket.IO Multiplayer Integration', () => {
       PORT: '0',
       NODE_ENV: 'test',
       CLIENT_ORIGIN: '*',
-      TURN_DURATION_SECONDS: '15',
       RECONNECT_GRACE_SECONDS: '10',
     });
     await new Promise<void>((resolve) => server.httpServer.listen(0, '127.0.0.1', resolve));
@@ -177,11 +176,7 @@ describe('Socket.IO Multiplayer Integration', () => {
     );
     expect(acks.every((a) => !a || a.ok)).toBe(true);
     await opened;
-    const emote = new Promise<string>((resolve) =>
-      c5.once('game:emote', (e) => resolve(e.playerId)),
-    );
-    c1.emit('game:emote', 0);
-    expect(await emote).toBe(created.session.playerId);
+    expect(game.turnDurationSeconds).toBe(20);
 
     // Room-scoped chat isolation
     let outsiderGotMessage = false;

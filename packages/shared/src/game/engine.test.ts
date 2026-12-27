@@ -353,7 +353,7 @@ describe('CardGameEngine Flow', () => {
     [deck[0], deck[idx3S]] = [deck[idx3S], deck[0]];
 
     const engine = new CardGameEngine({ gameId: 'g2', players, injectedDeck: deck });
-    expect(engine.getPublicState().turnDurationSeconds).toBe(15);
+    expect(engine.getPublicState().turnDurationSeconds).toBe(20);
     expect(engine.handleTimeout().actionType).toBe('discard');
     const before = engine.getPrivateHand('p0')!.cards;
     const openingTimeout = engine.handleTimeout();

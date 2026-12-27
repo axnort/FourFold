@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  Check,
-  Copy,
-  HelpCircle,
-  LogOut,
-  MessageCircle,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
+import { Check, Copy, HelpCircle, LogOut, MessageCircle, Wifi, WifiOff } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { enableTableAudio } from '@/game/TableSignals';
 import { useEffect, useState } from 'react';
@@ -25,14 +17,14 @@ import { HomeView } from './HomeView';
 
 export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
   useSocketConnection();
-  useEffect(()=>{
+  useEffect(() => {
     window.addEventListener('click', enableTableAudio);
     window.addEventListener('keydown', enableTableAudio);
-    return ()=>{
-      window.removeEventListener('click',enableTableAudio);
-      window.removeEventListener('keydown',enableTableAudio);
+    return () => {
+      window.removeEventListener('click', enableTableAudio);
+      window.removeEventListener('keydown', enableTableAudio);
     };
-  },[]);
+  }, []);
 
   const room = useGameStore((s) => s.room);
   const session = useGameStore((s) => s.session);
@@ -49,6 +41,7 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
 
+  const playing = Boolean(room?.game && room.status !== 'lobby');
   const handleLeaveRoom = () => {
     if (session) {
       getSocket().emit('room:leave', {
@@ -93,14 +86,20 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
       {!room ? (
         <HomeView initialRoomCode={initialRoomCode} />
       ) : (
-        <div className="min-h-screen flex flex-col bg-[#151719] text-[#F4F4EF] overflow-x-hidden">
+        <div
+          className={
+            playing
+              ? 'ff-shell'
+              : 'min-h-screen flex flex-col bg-[#151719] text-[#F4F4EF] overflow-x-hidden'
+          }
+        >
           {/* Top Bar matching Figma Game Screenshot */}
           <header className="h-14 border-b border-[#24292D] px-4 sm:px-6 flex items-center justify-between shrink-0 bg-[#151719]">
             <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-[7px] bg-[#1D3B2B] border border-[#2F5B43] flex items-center justify-center text-[#7DD3A2] text-xs">
                 ♠
               </div>
-              <span className="text-[16px] font-bold tracking-tight">
+              <span className="hidden min-[400px]:inline text-[16px] font-bold tracking-tight">
                 {APP_TITLE}
                 <span className="text-[#4ADE80]">.</span>
               </span>
@@ -159,6 +158,16 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
                 )}
               </button>
 
+              {playing && (
+                <button
+                  type="button"
+                  aria-label="Cara Bermain"
+                  onClick={() => setHowToPlayOpen(true)}
+                  className="p-2 cursor-pointer text-stone-300"
+                >
+                  <HelpCircle size={18} />
+                </button>
+              )}
               {/* Leave button */}
               <button
                 type="button"
@@ -227,25 +236,27 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
           </AnimatePresence>
 
           {/* Footer matching Figma */}
-          <footer className="h-12 border-t border-[#23272B] px-4 sm:px-6 flex items-center justify-between text-xs text-[#7E8791] shrink-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[#4E8068]">♠</span>
-              <span>{APP_TITLE}</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="hidden sm:inline">
-                A friendly game of cards. Nothing on the line.
-              </span>
-              <button
-                type="button"
-                onClick={() => setHowToPlayOpen(true)}
-                aria-label="Cara Bermain"
-                className="w-7 h-7 rounded-full border border-[#353B3E] hover:border-[#4F966B] flex items-center justify-center text-[#9CA3AF] hover:text-[#F4F4EF] cursor-pointer"
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </footer>
+          {!playing && (
+            <footer className="h-12 border-t border-[#23272B] px-4 sm:px-6 flex items-center justify-between text-xs text-[#7E8791] shrink-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#4E8068]">♠</span>
+                <span>{APP_TITLE}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="hidden sm:inline">
+                  A friendly game of cards. Nothing on the line.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHowToPlayOpen(true)}
+                  aria-label="Cara Bermain"
+                  className="w-7 h-7 rounded-full border border-[#353B3E] hover:border-[#4F966B] flex items-center justify-center text-[#9CA3AF] hover:text-[#F4F4EF] cursor-pointer"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </footer>
+          )}
 
           <ResultModal onPlayAgain={handlePlayAgain} onLeaveRoom={handleLeaveRoom} />
         </div>
@@ -259,7 +270,7 @@ export function CardRoomApp({ initialRoomCode }: { initialRoomCode?: string }) {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
-            className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-[10px] text-xs font-medium border shadow-lg pointer-events-none"
+            className="fixed top-1 left-1/2 w-max max-w-[94vw] -translate-x-1/2 z-50 px-4 py-2 rounded-[10px] text-xs font-medium border shadow-lg pointer-events-none"
             style={{
               backgroundColor:
                 toast.tone === 'error'
