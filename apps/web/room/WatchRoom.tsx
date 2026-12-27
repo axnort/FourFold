@@ -1,6 +1,7 @@
 'use client';
 
-import type { RoomPublicState } from '@card-room/shared';
+import { RoomChat } from '@/chat/RoomChat';
+import { CHAT_MAX_HISTORY, type ChatMessage, type RoomPublicState } from '@card-room/shared';
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Eye } from 'lucide-react';
@@ -18,6 +19,8 @@ export function WatchRoom({
   gameId?: string;
   onExit: () => void;
 }) {
+  const [chatSocket, setChatSocket] = useState<GameSocket>();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [room, setRoom] = useState<RoomPublicState | null>(null);
   const [notice, setNotice] = useState('Connecting…');
   useEffect(() => {
@@ -26,6 +29,11 @@ export function WatchRoom({
       auth: visitorAuth(),
       transports: ['websocket', 'polling'],
     });
+    setChatSocket(socket);
+    socket.on('chat:history', setMessages);
+    socket.on('chat:message', (msg) =>
+      setMessages((prev) => [...prev, msg].slice(-CHAT_MAX_HISTORY)),
+    );
     socket.on('connect', () => {
       socket.timeout(8000).emit('room:watch', gameId ? { gameId } : code, (error, res) => {
         if (error) return setNotice('No response. Leave and try again.');
@@ -135,8 +143,13 @@ export function WatchRoom({
                   </div>
                 ))}
               </div>
+              {chatSocket && (
+                <div className="h-64">
+                  <RoomChat audience={{ socket: chatSocket, messages }} />
+                </div>
+              )}
               <p className="text-sm text-center text-stone-400">
-                Kartu di tangan dan chat hanya terlihat oleh pemain.
+                Chat bersama pemain dan penonton. Kartu di tangan tetap privat.
               </p>
             </>
           )

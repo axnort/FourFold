@@ -14,6 +14,7 @@ import {
   roomReadySchema,
   roomStartSchema,
   sessionResumeSchema,
+  type ChatMessage,
   type RoomPublicState,
   type AckError,
   type ClientToServerEvents,
@@ -56,6 +57,14 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
   const joinLimiter = new RateLimiter(15, 60_000);
   const chatLimiter = new RateLimiter(10, 10_000);
   const actionLimiter = new RateLimiter(20, 5_000);
+
+  function publishChat(message: ChatMessage) {
+    const { roomCode } = message;
+    io.to(roomCode).emit('chat:message', message);
+    io.to('watch:' + roomCode)
+      .to('live:' + roomCode)
+      .emit('chat:message', { ...message, roomCode: '' });
+  }
 
   function closeLive(code: string) {
     const channel = 'live:' + code;
@@ -226,6 +235,13 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       if (watching) socket.leave(watching);
       watching = (live ? 'live:' : 'watch:') + room.code;
       socket.join(watching);
+      socket.emit(
+        'chat:history',
+        chatManager
+          .getHistory(room.code)
+          .filter((msg) => msg.type === 'user')
+          .map((msg) => ({ ...msg, roomCode: '' })),
+      );
       const state = roomManager.toPublicState(room);
       ack({ ok: true, data: live ? { ...state, code: '' } : state });
     });
@@ -697,6 +713,29 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       ack?.({ ok: true, data: { left: true } });
     });
 
+    socket.on('chat:spectator', (text, ack) => {
+      if (typeof ack !== 'function') return;
+      if (!watching || !socket.rooms.has(watching))
+        return ack(errAck('UNAUTHORIZED', 'Masuk sebagai penonton dulu.'));
+      const room = roomManager.getRoom(watching.split(':')[1]);
+      if (!room) return ack(errAck('NOT_FOUND', 'Room sudah ditutup.'));
+      if (!chatLimiter.allow(visitorKey))
+        return ack(errAck('RATE_LIMITED', 'Tunggu sebentar sebelum mengirim lagi.'));
+      const parsed = chatSendSchema.shape.text.safeParse(text);
+      if (!parsed.success) return ack(errAck('VALIDATION_ERROR', 'Pesan tidak valid.'));
+      const tag = socket.id.slice(-4);
+      const message = chatManager.addUserMessage({
+        roomCode: room.code,
+        senderId: 'watch:' + tag,
+        senderName: 'Penonton ' + tag,
+        senderInitials: 'PT',
+        senderColor: '#755225',
+        text: parsed.data,
+      });
+      publishChat(message);
+      ack({ ok: true, data: { ...message, roomCode: '' } });
+    });
+
     socket.on('chat:send', (rawPayload, ack) => {
       if (!chatLimiter.allow(socket.id)) {
         ack?.(errAck('RATE_LIMITED', 'Sending messages too quickly.'));
@@ -722,7 +761,7 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
         senderColor: player.avatarColor,
         text: parsed.data.text,
       });
-      io.to(room.code).emit('chat:message', message);
+      publishChat(message);
       ack?.({ ok: true, data: message });
     });
 

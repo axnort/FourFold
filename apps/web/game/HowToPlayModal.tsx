@@ -222,12 +222,12 @@ export function HowToPlayModal() {
               </section>
               <p>
                 Semua lobi tampil di beranda. Pilih <strong>Main</strong> dan masukkan nama untuk
-                mengisi kursi kosong. Permainan dimulai setelah 4 pemain siap dan host menekan
-                Start Game. Pilih <strong>Tonton</strong> untuk mengikuti lobi hingga pertandingan dimulai
-                tanpa kode dan tanpa mengambil kursi. Untuk
-                menonton lewat kode, masukkan kode di <strong>Join Room</strong>, lalu pilih{' '}
-                <strong>Watch as spectator</strong>. Kartu di tangan pemain dan percakapan tetap
-                pribadi.
+                mengisi kursi kosong. Permainan dimulai setelah 4 pemain siap dan host menekan Start
+                Game. Pilih <strong>Tonton</strong> untuk mengikuti lobi hingga pertandingan dimulai
+                tanpa kode dan tanpa mengambil kursi. Untuk menonton lewat kode, masukkan kode di{' '}
+                <strong>Join Room</strong>, lalu pilih <strong>Watch as spectator</strong>. Pemain
+                dan penonton bisa saling mengirim pesan dan membaca riwayat chat room. Kartu di
+                tangan tetap pribadi.
               </p>
             </div>
 

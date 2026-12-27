@@ -226,6 +226,12 @@ describe('Socket.IO Multiplayer Integration', () => {
       });
     });
 
+    const spectatorRead = new Promise<string>((resolve) =>
+      c5.once('chat:message', (msg) => {
+        expect(msg.roomCode).toBe('');
+        resolve(msg.text);
+      }),
+    );
     c1.emit('chat:send', {
       roomCode: code,
       sessionToken: created.session.sessionToken,
@@ -235,7 +241,18 @@ describe('Socket.IO Multiplayer Integration', () => {
     expect(await chatReceived).toBe('secret-room-a-chat');
     await new Promise((r) => setTimeout(r, 80));
     expect(outsiderGotMessage).toBe(false);
-    expect(leaked).not.toContain('chat:message');
+    expect(await spectatorRead).toBe('secret-room-a-chat');
+    expect((await outsider.emitWithAck('chat:spectator', 'no access')).ok).toBe(false);
+    expect((await c5.emitWithAck('chat:spectator', '  ')).ok).toBe(false);
+    const reply = new Promise<string>((resolve) =>
+      c1.once('chat:message', (msg) => resolve(msg.text)),
+    );
+    const sent = await c5.emitWithAck('chat:spectator', 'Halo pemain');
+    expect(sent).toMatchObject({
+      ok: true,
+      data: { roomCode: '', senderName: expect.stringMatching(/^Penonton /) },
+    });
+    expect(await reply).toBe('Halo pemain');
 
     // Reconnection & session recovery
     c2.disconnect();

@@ -95,6 +95,7 @@ export interface ClientToServerEvents {
     payload: GameRematchInput,
     ack?: (response: AckResponse<{ reset: true }>) => void,
   ) => void;
+  'chat:spectator': (text: string, ack: (response: AckResponse<ChatMessage>) => void) => void;
   'chat:send': (payload: ChatSendInput, ack?: (response: AckResponse<ChatMessage>) => void) => void;
   'chat:typing': (payload: ChatTypingInput) => void;
   'chat:stopTyping': (payload: ChatTypingInput) => void;
@@ -138,6 +139,7 @@ export interface ServerToClientEvents {
   }) => void;
   'game:finished': (payload: GameFinishedSummary) => void;
   'game:invalidMove': (payload: { code: string; message: string; actionId?: string }) => void;
+  'chat:history': (messages: ChatMessage[]) => void;
   'chat:message': (payload: ChatMessage) => void;
   'chat:typing': (payload: { playerId: string; nickname: string }) => void;
   'chat:stopTyping': (payload: { playerId: string }) => void;

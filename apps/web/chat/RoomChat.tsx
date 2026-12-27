@@ -1,16 +1,22 @@
 'use client';
 
-import { CHAT_MAX_LENGTH } from '@card-room/shared';
+import { CHAT_MAX_LENGTH, type ChatMessage } from '@card-room/shared';
 import { MessageCircle, Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { getSocket } from '@/lib/socket';
+import { getSocket, type GameSocket } from '@/lib/socket';
 import { cn, formatTime } from '@/lib/utils';
 import { useGameStore } from '@/stores/useGameStore';
 
-export function RoomChat() {
+export function RoomChat({
+  audience,
+}: {
+  audience?: { socket: GameSocket; messages: ChatMessage[] };
+}) {
+  const [error, setError] = useState('');
   const room = useGameStore((s) => s.room);
   const session = useGameStore((s) => s.session);
-  const chatMessages = useGameStore((s) => s.chatMessages);
+  const playerMessages = useGameStore((s) => s.chatMessages);
+  const chatMessages = audience?.messages ?? playerMessages;
   const typingPlayers = useGameStore((s) => s.typingPlayers);
   const showToast = useGameStore((s) => s.showToast);
 
@@ -26,7 +32,9 @@ export function RoomChat() {
   useEffect(() => {
     const list = scrollEndRef.current?.parentElement;
     if (!list) return;
-    const showLatest = () => { list.scrollTop = list.scrollHeight; };
+    const showLatest = () => {
+      list.scrollTop = list.scrollHeight;
+    };
     showLatest();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(showLatest);
@@ -45,7 +53,7 @@ export function RoomChat() {
 
   const handleInputChange = (value: string) => {
     setDraft(value.slice(0, CHAT_MAX_LENGTH));
-    if (!session) return;
+    if (audience || !session) return;
     if (!isTypingRef.current && value.trim().length > 0) {
       isTypingRef.current = true;
       getSocket().emit('chat:typing', {
@@ -60,7 +68,19 @@ export function RoomChat() {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const text = draft.trim();
-    if (!text || !session || isSending) return;
+    if (!text || isSending) return;
+    if (audience) {
+      setError('');
+      setIsSending(true);
+      audience.socket.timeout(6000).emit('chat:spectator', text, (err, res) => {
+        setIsSending(false);
+        if (err) setError('Pesan belum terkirim. Coba lagi.');
+        else if (!res.ok) setError(res.error.message);
+        else setDraft((value) => (value.trim() === text ? '' : value));
+      });
+      return;
+    }
+    if (!session) return;
     setIsSending(true);
     stopTyping();
     getSocket().emit(
@@ -86,7 +106,9 @@ export function RoomChat() {
       <div className="hidden lg:flex items-center gap-2.5 px-4 py-3 border-b border-[#2C3135]">
         <MessageCircle className="w-4 h-4 text-[#7DA891]" />
         <h2 className="text-sm font-semibold">Chat room</h2>
-        <span className="text-xs text-[#9CA3AF]">{onlineCount} online</span>
+        <span className="text-xs text-[#9CA3AF]">
+          {audience ? 'Penonton' : onlineCount + ' pemain'}
+        </span>
       </div>
       {/* Messages */}
       <div
@@ -120,7 +142,11 @@ export function RoomChat() {
                   <span
                     className={cn(
                       'text-xs font-semibold truncate',
-                      isMe ? 'text-[#7DD3A2]' : 'text-[#F4F4EF]',
+                      msg.senderId?.startsWith('watch:')
+                        ? 'text-amber-200'
+                        : isMe
+                          ? 'text-[#7DD3A2]'
+                          : 'text-[#F4F4EF]',
                     )}
                   >
                     {isMe ? 'Kamu' : msg.senderName}
@@ -144,6 +170,11 @@ export function RoomChat() {
         </div>
       )}
 
+      {error && (
+        <p role="alert" className="px-3 text-xs text-red-300">
+          {error}
+        </p>
+      )}
       {/* Input */}
       <form
         onSubmit={handleSubmit}
@@ -153,7 +184,7 @@ export function RoomChat() {
           type="text"
           value={draft}
           onChange={(e) => handleInputChange(e.target.value)}
-          placeholder="Tulis pesan…"
+          placeholder={audience ? 'Kirim sebagai penonton…' : 'Chat pemain & penonton…'}
           maxLength={CHAT_MAX_LENGTH}
           aria-label="Chat message"
           className="min-w-0 flex-1 h-10 rounded-[10px] bg-[#151719] border border-[#303638] px-3 text-sm text-[#F4F4EF] placeholder:text-[#6B7280] focus:outline-none focus:border-[#4F966B]"
