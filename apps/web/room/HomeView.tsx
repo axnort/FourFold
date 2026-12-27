@@ -88,6 +88,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
   const setChatMessages = useGameStore((s) => s.setChatMessages);
   const setHowToPlayOpen = useGameStore((s) => s.setHowToPlayOpen);
 
+  const [online, setOnline] = useState<number>();
   const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
   const [selected, setSelected] = useState<PublicLobby>();
   const [watchCode, setWatchCode] = useState<string>();
@@ -111,6 +112,9 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
       if (document.hidden) return;
       const socket = getSocket();
       if (!socket.connected) return;
+      socket.timeout(4000).emit('presence:count', (err, count) => {
+        setOnline(err ? undefined : count);
+      });
       socket.timeout(4000).emit('room:listLobbies', (err, tables) => {
         if (!err) setLobbies(tables);
       });
@@ -202,7 +206,10 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#9CA3AF]">
+          <div
+            title="Pengunjung online"
+            className="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-stone-200"
+          >
             <span
               className={cn(
                 'w-2 h-2 rounded-full',
@@ -213,7 +220,8 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
                     : 'bg-[#D65A5A]',
               )}
             />
-            <span className="capitalize">{connectionState}</span>
+            <span>{connectionState === 'connected' ? (online ?? '…') : '–'}</span>
+            <span className="sr-only">pengunjung online</span>
           </div>
           <button
             type="button"

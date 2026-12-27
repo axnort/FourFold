@@ -6,12 +6,28 @@ import { SOCKET_URL } from './utils';
 
 export type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
+let visitorId: string | undefined;
+
+export function visitorAuth() {
+  if (!visitorId) {
+    const fresh = globalThis.crypto?.randomUUID?.();
+    try {
+      visitorId = localStorage.getItem('fourfold.visitor') || fresh;
+      if (visitorId) localStorage.setItem('fourfold.visitor', visitorId);
+    } catch {
+      visitorId = fresh;
+    }
+  }
+  return { visitorId };
+}
+
 let socketInstance: GameSocket | null = null;
 
 export function getSocket(): GameSocket {
   if (!socketInstance) {
     socketInstance = io(SOCKET_URL, {
       autoConnect: false,
+      auth: visitorAuth(),
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: Infinity,

@@ -159,7 +159,20 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
     });
   }
 
+  const visitors = new Map<string, number>();
   io.on('connection', (socket: TypedSocket) => {
+    const id = socket.handshake.auth?.visitorId;
+    const key = typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id) ? id : socket.id;
+    visitors.set(key, (visitors.get(key) ?? 0) + 1);
+    socket.once('disconnect', () => {
+      const remaining = (visitors.get(key) ?? 1) - 1;
+      if (remaining) visitors.set(key, remaining);
+      else visitors.delete(key);
+    });
+    socket.on('presence:count', (ack) => {
+      if (typeof ack === 'function') ack(visitors.size);
+    });
+
     const clientIp = socket.handshake.address || socket.id;
 
     socket.on('latency:ping', (sentAt, ack) => {

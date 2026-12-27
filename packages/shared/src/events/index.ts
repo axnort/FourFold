@@ -45,6 +45,7 @@ export interface RoomJoinedPayload {
 }
 
 export interface ClientToServerEvents {
+  'presence:count': (ack: (count: number) => void) => void;
   'room:listLobbies': (ack: (tables: PublicLobby[]) => void) => void;
   'room:listLive': (ack: (tables: LiveTable[]) => void) => void;
   'room:watch': (

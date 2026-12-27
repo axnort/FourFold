@@ -6,7 +6,7 @@ import { io } from 'socket.io-client';
 import { Eye } from 'lucide-react';
 import { PlayingCard } from '@/cards/PlayingCard';
 import { Button } from '@/components/ui/button';
-import type { GameSocket } from '@/lib/socket';
+import { visitorAuth, type GameSocket } from '@/lib/socket';
 import { SOCKET_URL, cn } from '@/lib/utils';
 
 export function WatchRoom({
@@ -23,6 +23,7 @@ export function WatchRoom({
   useEffect(() => {
     const socket: GameSocket = io(SOCKET_URL, {
       forceNew: true,
+      auth: visitorAuth(),
       transports: ['websocket', 'polling'],
     });
     socket.on('connect', () => {

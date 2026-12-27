@@ -11,9 +11,9 @@ import { createCardRoomServer, type ServerInstance } from '../index.js';
 
 type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-function connectClient(url: string): Promise<TestSocket> {
+function connectClient(url: string, visitorId?: string): Promise<TestSocket> {
   return new Promise((resolve, reject) => {
-    const socket = ioc(url, { transports: ['websocket'], forceNew: true });
+    const socket = ioc(url, { auth: { visitorId }, transports: ['websocket'], forceNew: true });
     socket.once('connect', () => resolve(socket));
     socket.once('connect_error', reject);
   });
@@ -39,6 +39,20 @@ describe('Socket.IO Multiplayer Integration', () => {
   afterAll(async () => {
     for (const s of sockets) s.disconnect();
     if (server) await server.close();
+  });
+
+  it('counts a browser once across tabs and spectator connections', async () => {
+    const id = 'bb2b6bee-9ee9-4bb4-bffd-139624a264c6';
+    const first = await connectClient(url, id);
+    const extra = await connectClient(url, id);
+    const other = await connectClient(url);
+    sockets.push(first, extra, other);
+    expect(await other.emitWithAck('presence:count')).toBe(2);
+    extra.disconnect();
+    expect(await other.emitWithAck('presence:count')).toBe(2);
+    first.disconnect();
+    await expect.poll(() => other.emitWithAck('presence:count')).toBe(1);
+    other.disconnect();
   });
 
   it('supports room create, join, capacity limit, start permissions, private hand isolation, chat isolation, and reconnect', async () => {
