@@ -37,15 +37,21 @@ export class Streaks {
 
   record(
     players: ReadonlyMap<string, { visitorKey?: string; nickname: string }>,
-    result: Pick<GameFinishedSummary, 'winnerId' | 'reason'>,
+    result: Pick<GameFinishedSummary, 'winnerId' | 'reason'> & {
+      standings: Pick<GameFinishedSummary['standings'][number], 'playerId' | 'cardCount'>[];
+    },
   ) {
     if (!result.winnerId || result.reason === 'playerDisconnected' || !players.has(result.winnerId))
       return;
+    const winners = new Set(
+      result.standings.filter((p) => p.cardCount === 0).map((p) => p.playerId),
+    );
+    if (result.reason === 'boom') winners.add(result.winnerId);
     const keys = [...players.values()].map((p) => p.visitorKey);
     if (keys.length !== 4 || keys.includes(undefined) || new Set(keys).size !== 4) return;
     for (const [id, player] of players) {
       const key = player.visitorKey!;
-      if (id !== result.winnerId) {
+      if (!winners.has(id)) {
         this.scores.delete(key);
       } else if (this.online.has(key) || this.offline.has(key)) {
         const current = (this.scores.get(key)?.current ?? 0) + 1;

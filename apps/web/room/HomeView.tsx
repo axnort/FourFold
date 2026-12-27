@@ -378,12 +378,12 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
               </ol>
             ) : (
               <p className="mt-2 text-sm text-stone-300">
-                Belum ada streak. Raih juara pertama untuk masuk!
+                Belum ada streak. Habiskan kartumu untuk masuk!
               </p>
             )}
             <p className="mt-2 text-xs leading-5 text-stone-400">
-              10 streak juara pertama tertinggi. Streak berakhir saat kalah atau offline selama 3
-              menit.
+              Tiga pemain yang menghabiskan kartu mendapat +1. Streak berakhir saat kalah atau
+              offline selama 3 menit.
             </p>
           </section>
         )}
