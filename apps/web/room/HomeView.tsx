@@ -355,38 +355,6 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
             )}
           </section>
         )}
-        {connectionState === 'connected' && board && (
-          <section className="mt-4 w-full max-w-[440px] rounded-xl border border-[#383831] bg-[#1c2023] p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-semibold text-[#f1cf80]">
-                <Trophy size={17} />
-                Leaderboard Streak
-              </h2>
-              <span className="text-xs text-stone-300 tabular-nums">
-                Kamu · {board.mine?.current ?? 0}×
-              </span>
-            </div>
-            {board.leaders.length ? (
-              <ol className="mt-2 max-h-48 divide-y divide-white/10 overflow-y-auto">
-                {board.leaders.map((entry, index) => (
-                  <li key={index} className="flex items-center gap-3 py-2 text-sm">
-                    <span className="w-5 text-center text-stone-400">{index + 1}</span>
-                    <span className="flex-1 truncate">{entry.name}</span>
-                    <strong className="text-amber-200 tabular-nums">{entry.current}×</strong>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="mt-2 text-sm text-stone-300">
-                Belum ada streak. Habiskan kartumu untuk masuk!
-              </p>
-            )}
-            <p className="mt-2 text-xs leading-5 text-stone-400">
-              Tiga pemain yang menghabiskan kartu mendapat +1. Streak berakhir saat kalah atau
-              offline selama 3 menit.
-            </p>
-          </section>
-        )}
         {/* Form Card matching Figma */}
         <div className="w-full max-w-[440px] mt-7 rounded-[14px] bg-[#1C2023] border border-[#2F3539] p-5">
           {/* Segmented Toggle */}
@@ -536,6 +504,38 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
             No stakes. No sign-up.
           </span>
         </div>
+        {connectionState === 'connected' && board && (
+          <section className="mt-4 w-full max-w-[440px] rounded-xl border border-[#383831] bg-[#1c2023] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-semibold text-[#f1cf80]">
+                <Trophy size={17} />
+                Leaderboard Streak
+              </h2>
+              <span className="text-xs text-stone-300 tabular-nums">
+                Kamu · {board.mine?.current ?? 0}×
+              </span>
+            </div>
+            {board.leaders.length ? (
+              <ol className="mt-2 max-h-48 divide-y divide-white/10 overflow-y-auto">
+                {board.leaders.map((entry, index) => (
+                  <li key={index} className="flex items-center gap-3 py-2 text-sm">
+                    <span className="w-5 text-center text-stone-400">{index + 1}</span>
+                    <span className="flex-1 truncate">{entry.name}</span>
+                    <strong className="text-amber-200 tabular-nums">{entry.current}×</strong>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-sm text-stone-300">
+                Belum ada streak. Habiskan kartumu untuk masuk!
+              </p>
+            )}
+            <p className="mt-2 text-xs leading-5 text-stone-400">
+              Tiga pemain yang menghabiskan kartu mendapat +1. Streak berakhir saat kalah atau
+              offline selama 3 menit.
+            </p>
+          </section>
+        )}
       </main>
     </div>
   );
