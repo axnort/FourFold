@@ -1,6 +1,7 @@
 import type {
   AckResponse,
   LiveTable,
+  PublicLobby,
   ChatMessage,
   EvaluatedCombination,
   GameFinishedSummary,
@@ -44,6 +45,7 @@ export interface RoomJoinedPayload {
 }
 
 export interface ClientToServerEvents {
+  'room:listLobbies': (ack: (tables: PublicLobby[]) => void) => void;
   'room:listLive': (ack: (tables: LiveTable[]) => void) => void;
   'room:watch': (
     code: string | { gameId: string },

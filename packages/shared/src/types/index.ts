@@ -106,6 +106,13 @@ export interface ChatMessage {
   timestamp: number;
 }
 
+export interface PublicLobby {
+  code: string;
+  host: string;
+  count: number;
+  capacity: number;
+}
+
 export interface LiveTable {
   gameId: string;
   names: string[];

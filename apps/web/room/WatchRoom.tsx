@@ -60,7 +60,7 @@ export function WatchRoom({
             </h1>
           </div>
           <Button variant="secondary" onClick={onExit}>
-            Leave
+            Kembali
           </Button>
         </header>
         {notice ? (
@@ -82,7 +82,7 @@ export function WatchRoom({
                       ? 'Buang 3 bersama · ' + game.removedRank3Count + '/4'
                       : turn
                         ? turn.nickname + ' to play'
-                        : 'Waiting for the host to start'}
+                        : 'Menunggu host memulai · ' + room.players.length + '/4 pemain'}
                 </h2>
                 {game && !result && (
                   <>
@@ -135,7 +135,7 @@ export function WatchRoom({
                 ))}
               </div>
               <p className="text-sm text-center text-stone-400">
-                Live table · Hands and chat stay private
+                Kartu di tangan dan chat hanya terlihat oleh pemain.
               </p>
             </>
           )

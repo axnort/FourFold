@@ -1,7 +1,7 @@
 'use client';
 
 import { WatchRoom } from './WatchRoom';
-import { ROOM_CODE_LENGTH, type LiveTable } from '@card-room/shared';
+import { ROOM_CODE_LENGTH, type PublicLobby, type LiveTable } from '@card-room/shared';
 import { ArrowRight, DoorOpen, HelpCircle, Plus, ShieldCheck, User, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -88,8 +88,11 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
   const setChatMessages = useGameStore((s) => s.setChatMessages);
   const setHowToPlayOpen = useGameStore((s) => s.setHowToPlayOpen);
 
+  const [lobbies, setLobbies] = useState<PublicLobby[]>([]);
+  const [selected, setSelected] = useState<PublicLobby>();
   const [live, setLive] = useState<LiveTable[]>([]);
   const [gameId, setGameId] = useState<string>();
+  const [watchCode, setWatchCode] = useState<string>();
   const [watching, setWatching] = useState(false);
   const [mode, setMode] = useState<'create' | 'join'>(initialRoomCode ? 'join' : 'create');
   const [nickname, setNickname] = useState('');
@@ -107,25 +110,36 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
   useEffect(() => {
     if (watching || connectionState !== 'connected') return;
     const refresh = () => {
-      if (!document.hidden) getSocket().volatile.emit('room:listLive', setLive);
+      if (document.hidden) return;
+      const socket = getSocket();
+      if (!socket.connected) return;
+      socket.timeout(4000).emit('room:listLive', (err, tables) => {
+        if (!err) setLive(tables);
+      });
+      socket.timeout(4000).emit('room:listLobbies', (err, tables) => {
+        if (!err) setLobbies(tables);
+      });
     };
     refresh();
     const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
   }, [watching, connectionState]);
+  const selectedLobby = lobbies.find((l) => l.code === selected?.code);
+  const available = selectedLobby && selectedLobby.count < selectedLobby.capacity;
   if (watching)
     return (
       <WatchRoom
-        code={roomCode}
+        code={watchCode ?? roomCode}
         gameId={gameId}
         onExit={() => {
+          setWatchCode(undefined);
           setGameId(undefined);
           setWatching(false);
         }}
       />
     );
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent, lobby?: PublicLobby) => {
     e.preventDefault();
     setError(null);
 
@@ -143,7 +157,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
     const socket = getSocket();
     setSubmitting(true);
 
-    if (mode === 'create') {
+    if (!lobby && mode === 'create') {
       socket.emit('room:create', { nickname: trimmedName }, (res) => {
         setSubmitting(false);
         if (res?.ok) {
@@ -156,7 +170,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
         }
       });
     } else {
-      const normalizedCode = roomCode.trim().toUpperCase();
+      const normalizedCode = lobby?.code ?? roomCode.trim().toUpperCase();
       if (normalizedCode.length !== ROOM_CODE_LENGTH) {
         setSubmitting(false);
         setError(`Enter a valid ${ROOM_CODE_LENGTH}-character room code.`);
@@ -170,7 +184,11 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
           setRoom(res.data.room);
           setChatMessages(res.data.chatHistory);
         } else {
-          setError(res?.error.message ?? 'Could not join room.');
+          setError(
+            res?.error.code === 'ROOM_FULL'
+              ? 'Kursi sudah penuh. Pilih lobi lain atau tonton.'
+              : (res?.error.message ?? 'Gagal masuk lobi.'),
+          );
         }
       });
     }
@@ -228,9 +246,102 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
           Play Cards <span className="text-[#9AC5A8]">with Friends</span>
         </h1>
         <p className="text-[#9CA3AF] text-sm sm:text-base text-center mt-2.5 max-w-md">
-          Kode diperlukan untuk bermain. Semua orang bisa menonton.
+          Pilih lobi untuk main atau menonton tanpa kode. Semua lobi terbuka untuk umum.
         </p>
 
+        {connectionState === 'connected' && (
+          <section className="w-full max-w-[440px] mt-5 rounded-xl border border-[#315340] bg-[#192820] p-4">
+            <h2 className="font-semibold text-emerald-200 flex items-center gap-2">
+              <Users size={17} /> Lobi · {lobbies.length}
+            </h2>
+            {!lobbies.length && (
+              <p className="mt-1 text-sm text-stone-300">
+                Belum ada lobi. Buat room agar pemain lain bisa bergabung.
+              </p>
+            )}
+            <div className="max-h-72 overflow-y-auto divide-y divide-white/10">
+              {lobbies.map((l) => (
+                <div key={l.code} className="flex items-center gap-2 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-sm">{l.host}</p>
+                    <p className="text-xs text-stone-300">
+                      {l.count}/{l.capacity} pemain
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    className="px-3"
+                    disabled={submitting}
+                    onClick={() => {
+                      setWatchCode(l.code);
+                      setGameId(undefined);
+                      setWatching(true);
+                    }}
+                  >
+                    Tonton
+                  </Button>
+                  <Button
+                    className="px-3"
+                    disabled={submitting || l.count >= l.capacity}
+                    onClick={() => {
+                      setError(null);
+                      setSelected(l);
+                    }}
+                  >
+                    {l.count >= l.capacity ? 'Penuh' : 'Main'}
+                  </Button>
+                </div>
+              ))}
+            </div>
+            {selected && (
+              <form
+                onSubmit={(e) => handleSubmit(e, selected)}
+                className="pt-3 border-t border-white/10 space-y-2"
+              >
+                <label htmlFor="lobby-name" className="block text-sm break-words">
+                  {available
+                    ? 'Main di lobi ' + selectedLobby.host
+                    : 'Lobi sudah penuh atau ditutup. Pilih lobi lain.'}
+                </label>
+                <Input
+                  key={selected.code}
+                  id="lobby-name"
+                  autoFocus
+                  required
+                  maxLength={18}
+                  placeholder="Nama kamu"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                />
+                {error && (
+                  <p role="alert" className="text-sm text-red-300">
+                    {error}
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={submitting}
+                    onClick={() => {
+                      setSelected(undefined);
+                      setError(null);
+                    }}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    className="flex-1"
+                    type="submit"
+                    disabled={!available || submitting || !nickname.trim()}
+                  >
+                    Gabung
+                  </Button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
         <section className="w-full max-w-[440px] mt-5 rounded-xl border border-[#315340] bg-[#192820] p-4">
           <h2 className="font-semibold text-emerald-200 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
@@ -239,9 +350,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
           {connectionState !== 'connected' ? (
             <p className="text-sm mt-1">Menghubungkan…</p>
           ) : !live.length ? (
-            <p className="mt-1 text-sm text-stone-300">
-              Belum ada pertandingan. Buat room untuk mulai.
-            </p>
+            <p className="mt-1 text-sm text-stone-300">Belum ada pertandingan.</p>
           ) : (
             <div className="max-h-52 overflow-y-auto divide-y divide-white/10">
               {live.map((table) => (
@@ -313,7 +422,13 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              setSelected(undefined);
+              handleSubmit(e);
+            }}
+            className="space-y-4"
+          >
             <div>
               <label
                 htmlFor="display-name-input"
@@ -361,7 +476,7 @@ export function HomeView({ initialRoomCode }: { initialRoomCode?: string }) {
               </div>
             )}
 
-            {error && (
+            {error && !selected && (
               <p
                 role="alert"
                 className="text-xs text-[#F08C8C] bg-[#3A2224] border border-[#5E3235] rounded-[8px] px-3 py-2"

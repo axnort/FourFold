@@ -1,6 +1,6 @@
 # Card Room
 
-A private, real-time multiplayer **Big Two / Capsa Banting–inspired** card-shedding browser game for 4 friends. No accounts, chips, betting, virtual currency, or community cards — the last player holding cards loses.
+A public, real-time multiplayer **Big Two / Capsa Banting–inspired** card-shedding browser game for 4 friends. No accounts, chips, betting, virtual currency, or community cards — the last player holding cards loses.
 
 ## Monorepo Structure
 
@@ -37,6 +37,7 @@ card-room/
 
 - **Ranks (weak → strong):** `3 < 4 < 5 < 6 < 7 < 8 < 9 < 10 < J < Q < K < A < 2`
 - **Suits (weak → strong):** `♦ Diamonds (Bata) < ♣ Clubs (Keriting) < ♥ Hearts (Love Merah) < ♠ Spades (Love Hitam)`
+- **Public lobbies:** Choose Main and enter a name to take an open seat, or Tonton to watch the lobby and game without using a seat. No code is required.
 - **Dealing:** 52-card deck shuffled with Fisher–Yates + `crypto.randomInt`. Exactly four connected, ready players are required. Each receives 13 cards. Spectators do not count.
 - **Opening:** Everyone discards their threes simultaneously before play. Remaining threes are discarded after 20 seconds. The holder of 3♠ opens with any legal combination.
 - **Combinations:**

@@ -234,7 +234,7 @@ export function LobbyView({ onLeave }: { onLeave: () => void }) {
       {isHost && !allReady && (
         <p className="text-right text-xs text-[#9CA3AF] mt-2">
           {needed
-            ? 'Bagikan kode room untuk mengisi kursi kosong.'
+            ? 'Lobi terbuka di beranda. Kamu juga bisa membagikan kode room.'
             : 'Keempat pemain harus terhubung dan siap.'}
         </p>
       )}

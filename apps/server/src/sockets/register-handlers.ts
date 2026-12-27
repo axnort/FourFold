@@ -166,6 +166,14 @@ export function registerSocketHandlers(ctx: SocketHandlerContext): () => void {
       if (typeof ack === 'function') ack(sentAt);
     });
 
+    let lastLobbyList = 0;
+    socket.on('room:listLobbies', (ack) => {
+      if (typeof ack !== 'function') return;
+      if (Date.now() - lastLobbyList < 1000) return ack([]);
+      lastLobbyList = Date.now();
+      ack(roomManager.publicLobbies());
+    });
+
     let lastList = 0;
     socket.on('room:listLive', (ack) => {
       if (typeof ack !== 'function' || Date.now() - lastList < 1000) return;

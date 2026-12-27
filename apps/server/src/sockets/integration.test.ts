@@ -84,6 +84,15 @@ describe('Socket.IO Multiplayer Integration', () => {
       });
       expect(start).toMatchObject({ ok: false, error: { code: 'NOT_ENOUGH_PLAYERS' } });
     };
+    const lobbies = await c5.emitWithAck('room:listLobbies');
+    expect(lobbies.find((l) => l.code === code)).toEqual({
+      code,
+      host: created.room.players[0].nickname,
+      count: 1,
+      capacity: 4,
+    });
+    const spectator = await c5.emitWithAck('room:watch', code);
+    expect(spectator.ok && spectator.data.players.length).toBe(1);
     const s2 = await join(c2, 'Bob');
     await tryEarlyStart(c2, s2.sessionToken);
     const s3 = await join(c3, 'Cara');
@@ -146,6 +155,9 @@ describe('Socket.IO Multiplayer Integration', () => {
     expect(allIds.length).toBe(52);
     expect(new Set(allIds).size).toBe(52);
     expect(allIds.filter((id) => id.startsWith('3'))).toHaveLength(4);
+    expect((await outsider.emitWithAck('room:listLobbies')).some((l) => l.code === code)).toBe(
+      false,
+    );
     const tables = await c5.emitWithAck('room:listLive');
     expect(tables).toHaveLength(1);
     expect(tables[0]).not.toHaveProperty('code');

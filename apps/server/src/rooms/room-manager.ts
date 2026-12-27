@@ -64,6 +64,17 @@ export class RoomManager {
     };
   }
 
+  publicLobbies() {
+    return [...this.rooms.values()]
+      .filter((r) => r.status === 'lobby' && r.players.get(r.hostId)?.isOnline)
+      .map((r) => ({
+        code: r.code,
+        host: r.players.get(r.hostId)!.nickname,
+        count: r.players.size,
+        capacity: this.rules.maxPlayers,
+      }));
+  }
+
   liveRooms() {
     return [...this.rooms.values()].filter(
       (r) => r.status === 'playing' && r.game?.getStatus() === 'playing',

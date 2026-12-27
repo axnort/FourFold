@@ -221,8 +221,10 @@ export function HowToPlayModal() {
                 </ul>
               </section>
               <p>
-                Saat pertandingan mulai, nama pemain tampil di beranda. Siapa pun bisa memilih{' '}
-                <strong>Tonton</strong> di bagian <strong>Sedang bermain</strong> tanpa kode. Untuk
+                Semua lobi tampil di beranda. Pilih <strong>Main</strong> dan masukkan nama untuk
+                mengisi kursi kosong. Permainan dimulai setelah 4 pemain siap dan host menekan
+                Start Game. Pilih <strong>Tonton</strong> untuk mengikuti lobi atau pertandingan
+                tanpa kode dan tanpa mengambil kursi. Untuk
                 menonton lewat kode, masukkan kode di <strong>Join Room</strong>, lalu pilih{' '}
                 <strong>Watch as spectator</strong>. Kartu di tangan pemain dan percakapan tetap
                 pribadi.
